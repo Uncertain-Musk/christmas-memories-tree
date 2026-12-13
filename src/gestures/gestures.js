@@ -46,6 +46,7 @@ const flatness = (h) => {
 export class GestureEngine {
   constructor(emit) {
     this.emit = emit;
+    /** @type {Record<string, number>} */
     this.debug = {};
     this.reset();
   }
@@ -62,6 +63,7 @@ export class GestureEngine {
       lastSeen: -Infinity,
     };
     this.trail = [];
+    this.lastCircle = -Infinity;
     this.wipeTrail = [];
     this.lastWipe = -Infinity;
     this.snap = [{ armed: null }, { armed: null }];
@@ -190,41 +192,72 @@ export class GestureEngine {
     return true;
   }
 
-  // Index finger out (others curled) tracing a loop: sum the angle swept around the trail's centre.
+  // Fit several windows. A short pause before drawing must not bias the centre.
+  // Normalize the two axes separately to allow foreshortened ellipses.
   detectCircle(lms, names, now, dbg) {
     const i = lms.findIndex(
       (h, k) =>
         names[k] === "Pointing_Up" ||
-        (extended(h, 8, 6) && !extended(h, 12, 10) && !extended(h, 16, 14)),
+        (names[k] !== "Closed_Fist" &&
+          (extended(h, 8, 6) || d(h[8], h[5]) > 0.68 * size(h)) &&
+          fingersOut(h) <= 3),
     );
-    if (i < 0) {
-      if (this.trail.length && now - this.trail[this.trail.length - 1].t > 0.3)
+    const last = this.trail.at(-1);
+    if (last && now - last.t > 0.45) this.trail = [];
+    if (i < 0 || lms.length !== 1 || now - this.lastCircle < 0.56) return;
+    const p = lms[i][8];
+    this.trail = this.trail.filter((q) => now - q.t < 3.35);
+    if (this.trail.length && d(last, p) < 0.006) return;
+    this.trail.push({ x: p.x, y: p.y, t: now });
+    for (let k = 0; k <= this.trail.length - 7; k += 3) {
+      const path = this.trail.slice(k);
+      if (now - path[0].t < 0.25) continue;
+      const xs = path.map((q) => q.x),
+        ys = path.map((q) => q.y);
+      const left = Math.min(...xs),
+        top = Math.min(...ys);
+      const rx = (Math.max(...xs) - left) * 0.5,
+        ry = (Math.max(...ys) - top) * 0.5;
+      if (
+        Math.min(rx, ry) < 0.018 ||
+        Math.min(rx, ry) < 0.24 * Math.max(rx, ry)
+      )
+        continue;
+      let sum = 0,
+        travel = 0,
+        previous,
+        good = 0;
+      for (const q of path) {
+        const x = (q.x - left) / rx - 1,
+          y = (q.y - top) / ry - 1;
+        const r = Math.hypot(x, y);
+        if (r < 0.28) continue;
+        if (r > 0.54) good++;
+        const angle = Math.atan2(y, x);
+        if (previous !== undefined) {
+          const delta = Math.atan2(
+            Math.sin(angle - previous),
+            Math.cos(angle - previous),
+          );
+          if (Math.abs(delta) > 2.2) {
+            travel = Infinity;
+            break;
+          }
+          sum += delta;
+          travel += Math.abs(delta);
+        }
+        previous = angle;
+      }
+      const turn = Math.abs(sum) / (2 * Math.PI);
+      if (Math.abs(sum) < travel * 0.66 || good < path.length * 0.65) continue;
+      dbg.swept = Math.max(dbg.swept || 0, turn);
+      const gap = Math.hypot((p.x - path[0].x) / rx, (p.y - path[0].y) / ry);
+      if (turn >= 0.68 && gap < 1.63) {
+        this.lastCircle = now;
         this.trail = [];
-      return;
-    }
-    const tip = lms[i][8];
-    this.trail.push({ x: tip.x, y: tip.y, t: now });
-    this.trail = this.trail.filter((q) => now - q.t < 1.6);
-    if (this.trail.length < 10) return;
-    const cx = this.trail.reduce((s, q) => s + q.x, 0) / this.trail.length;
-    const cy = this.trail.reduce((s, q) => s + q.y, 0) / this.trail.length;
-    let swept = 0;
-    let radius = 0;
-    for (let k = 1; k < this.trail.length; k++) {
-      const a0 = Math.atan2(this.trail[k - 1].y - cy, this.trail[k - 1].x - cx);
-      const a1 = Math.atan2(this.trail[k].y - cy, this.trail[k].x - cx);
-      let da = a1 - a0;
-      if (da > Math.PI) da -= Math.PI * 2;
-      if (da < -Math.PI) da += Math.PI * 2;
-      swept += da;
-      radius += Math.hypot(this.trail[k].x - cx, this.trail[k].y - cy);
-    }
-    radius /= this.trail.length - 1;
-    dbg.swept = Math.abs(swept) / (Math.PI * 2);
-    dbg.radius = radius;
-    if (Math.abs(swept) > Math.PI * 2 * 0.8 && radius > 0.025) {
-      this.trail = [];
-      this.emit("circle");
+        this.emit("circle");
+        return;
+      }
     }
   }
 
@@ -241,7 +274,7 @@ export class GestureEngine {
     ) {
       this.wipeTrail = [];
     }
-    this.wipeTrail = this.wipeTrail.filter((q) => now - q.t < 0.9);
+    this.wipeTrail = this.wipeTrail.filter((q) => now - q.t < 0.43);
     // Longest run in one direction (small back-steps from jitter are tolerated).
     let best = 0;
     let start = null;
@@ -258,7 +291,7 @@ export class GestureEngine {
       best = Math.max(best, Math.abs(this.wipeTrail[k].x - start));
     }
     dbg.wipe = best;
-    if (best > 0.22 && now - this.lastWipe > 1.0) {
+    if (best > 0.3 && now - this.lastWipe > 1.0) {
       this.lastWipe = now;
       this.wipeTrail = [];
       this.emit("wipe");
@@ -296,31 +329,45 @@ export class GestureEngine {
     });
   }
 
-  // Two-hand heart only: index tips together on top, thumb tips together below. (A one-hand finger heart
-  // looked too much like the snap set-up.)
+  // Use converging fingers and a vertical opening. A small gap, crossed
+  // fingertips or a middle finger completing the arch are all acceptable.
   detectHeart(lms, dbg) {
     let heart = false;
     if (lms.length === 2) {
       const [a, b] = lms;
-      const s = (size(a) + size(b)) / 2;
-      const thumbs = d(a[4], b[4]) / s;
-      const index = d(a[8], b[8]) / s;
-      dbg.heart = Math.max(thumbs, index);
-      // Thumbs stretched out (not folded over a fist) and meeting below the index tips.
-      const thumbOut = (h) => d(h[4], h[5]) / size(h) > 0.6;
+      const scale = (size(a) + size(b)) * 0.5;
+      const base = d(centre(a), centre(b)) / scale;
+      const thumbs = d(a[4], b[4]) / scale;
+      const top = Math.min(
+        ...[8, 12].flatMap((i) =>
+          [8, 12].map((j) => {
+            const height = (a[4].y + b[4].y - a[i].y - b[j].y) / 2 / scale;
+            return height > 0.2 ? d(a[i], b[j]) / scale : Infinity;
+          }),
+        ),
+      );
+      const inward =
+        a[4].x > centre(a).x - 0.1 * scale &&
+        b[4].x < centre(b).x + 0.1 * scale;
+      const aperture = ((d(a[4], a[8]) + d(b[4], b[8])) * 0.5) / scale;
+      dbg.heart = Math.max(top, thumbs);
       heart =
-        thumbs < 1.0 &&
-        index < 1.0 &&
-        thumbOut(a) &&
-        thumbOut(b) &&
-        (a[8].y + b[8].y) / 2 < (a[4].y + b[4].y) / 2;
+        base > 0.85 &&
+        inward &&
+        aperture > 0.38 &&
+        top < 1.28 &&
+        thumbs < 1.42 &&
+        top < base * 0.8 &&
+        thumbs < base * 0.91;
     }
-    this.heartFrames = heart ? this.heartFrames + 1 : 0;
-    if (this.heartFrames >= 6 && !this.heartLatched) {
+    this.heartFrames = heart
+      ? Math.min(5, this.heartFrames + 1)
+      : Math.max(0, this.heartFrames - 1);
+    if (this.heartFrames >= 3 && !this.heartLatched) {
       this.heartLatched = true;
       this.emit("heart");
     }
-    if (!heart) this.heartLatched = false;
+    if (!this.heartFrames) this.heartLatched = false;
     return heart;
   }
 

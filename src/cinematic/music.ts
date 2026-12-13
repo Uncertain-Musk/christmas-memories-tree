@@ -62,7 +62,31 @@ export class Music {
     ];
     if (this.next < this.ctx!.currentTime) this.next = this.ctx!.currentTime;
     while (this.next < this.ctx!.currentTime + 0.3) {
-      const i = this.beat % melody.length;
+      // Follow the refrain with a quieter 6/8 music-box setting of Silent Night.
+      const night = [
+        79, 0, 81, 79, 76, 0, 79, 0, 81, 79, 76, 0, 86, 0, 86, 83, 0, 0, 84, 0,
+        84, 79, 0, 0, 81, 0, 81, 84, 83, 81, 79, 0, 81, 79, 76, 0, 81, 0, 81,
+        84, 83, 81, 79, 0, 81, 79, 76, 0, 86, 0, 86, 89, 86, 83, 84, 0, 88, 0,
+        0, 0, 84, 79, 76, 79, 77, 74, 72, 0, 0, 0, 0, 0,
+      ];
+      const bar = this.beat % (melody.length + night.length);
+      if (bar >= melody.length) {
+        const n = bar - melody.length;
+        if (night[n]) this.note(night[n], this.next, 0.046, 3.6, true);
+        const low = [48, 48, 43, 48, 53, 48, 53, 48, 43, 48, 43, 48][
+          Math.floor(n / 6)
+        ];
+        this.note(
+          low + [0, 7, 12, 19, 12, 7][n % 6],
+          this.next,
+          n % 6 ? 0.023 : 0.053,
+          3.6,
+        );
+        this.next += 0.395;
+        this.beat++;
+        continue;
+      }
+      const i = bar;
       if (melody[i]) this.note(melody[i], this.next, 0.063, 2.8, true);
       const bass = root[Math.floor(i / 4)];
       this.note(
@@ -79,7 +103,13 @@ export class Music {
     if (!this.ctx) {
       this.ctx = new AudioContext();
       this.master = this.ctx.createGain();
+      this.master.gain.value = 0.68;
       this.master.connect(this.ctx.destination);
+      const delay = this.ctx.createDelay(),
+        wet = this.ctx.createGain();
+      delay.delayTime.value = 0.214;
+      wet.gain.value = 0.14;
+      this.master.connect(delay).connect(wet).connect(this.ctx.destination);
     }
     const ctx = this.ctx;
     if (this.active) {
@@ -104,4 +134,32 @@ export class Music {
     this.ctx = undefined;
     this.beat = this.next = 0;
   }
+}
+export function startMusicBox() {
+  const music = new Music(),
+    button = document.getElementById("music")!;
+  let wanted = true;
+  function render() {
+    button.setAttribute("aria-pressed", String(music.active));
+    button.title = music.active ? "暂停八音盒" : "播放八音盒";
+    button.setAttribute("aria-label", button.title);
+  }
+  function attempt() {
+    if (!wanted || music.active || !window.AudioContext) return;
+    music.play(render);
+  }
+  function unlock(e: Event) {
+    if (!button.contains(e.target as Node)) attempt();
+  }
+  button.onclick = () => {
+    wanted = !music.active;
+    if (wanted) attempt();
+    else music.stop();
+    render();
+  };
+  for (const type of ["pointerdown", "touchend", "click", "keydown"])
+    document.addEventListener(type, unlock, { passive: true });
+  render();
+  attempt();
+  return music;
 }

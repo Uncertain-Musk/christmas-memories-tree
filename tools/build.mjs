@@ -18,7 +18,13 @@ const font = await readFile(
   "node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-400-italic.woff2",
   "base64",
 );
-const css = (await readFile("src/style.css", "utf8")).replace("@@FONT@@", font);
+const css = (await readFile("src/style.css", "utf8"))
+  .replace("@@FONT@@", font)
+  .replace("@@VILLAGE@@", await readFile("src/scene/village.webp", "base64"))
+  .replace(
+    "@@PORTRAIT@@",
+    await readFile("src/scene/village-portrait.webp", "base64"),
+  );
 const notes = await Promise.all(
   (await readdir("licenses"))
     .sort()

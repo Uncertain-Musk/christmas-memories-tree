@@ -52,6 +52,9 @@ export function createWorld(
     blend = 0,
     yaw = 0,
     tilt = 0,
+    followX = 0,
+    followY = 0,
+    bank = 0,
     scale = 1;
   let blur = 0,
     layout = "tree",
@@ -169,7 +172,7 @@ export function createWorld(
     if (hits.length) return hits[0].object.userData.index as number;
     if (!snap) return -1;
     let nearest = -1,
-      best = 0.075;
+      best = portrait ? 0.084 : 0.092;
     for (const c of candidates) {
       projected.copy(c.group.position).project(camera);
       const d =
@@ -234,8 +237,11 @@ export function createWorld(
       l.wake,
     );
     flight = approach(flight, s.inspecting ? 1 : 0, 5.5, dt);
-    yaw = approach(yaw, s.yaw + (s.back ? Math.PI : 0), 9, dt);
-    tilt = approach(tilt, s.pitch, 8, dt);
+    yaw = approach(yaw, s.yaw + (s.back ? Math.PI : 0), 13, dt);
+    tilt = approach(tilt, s.pitch, 14, dt);
+    followX = approach(followX, s.followX, 14, dt);
+    followY = approach(followY, s.followY, 14, dt);
+    bank = approach(bank, s.roll, 15, dt);
     scale = approach(scale, s.zoom, 8, dt);
     blend = approach(blend, s.view, 8, dt);
     if (active && !s.inspecting && flight < 0.007) {
@@ -290,7 +296,9 @@ export function createWorld(
           available * (portrait ? 0.385 : 0.465),
           available * ratio * 0.79,
         );
-        focusPoint.set(0, 0.13 * available, z);
+        const roomX = Math.max(0, available * ratio - fit * scale * 1.13);
+        const roomY = Math.max(0, available * 0.86 - fit * scale * 1.52);
+        focusPoint.set(followX * roomX, 0.13 * available + followY * roomY, z);
         const flyby = s.mode === "show" && now - s.started < 2.15;
         if (flyby)
           focusPoint.x = available * ((now - s.started) / 2.15 - 0.5) * 1.85;
@@ -300,7 +308,7 @@ export function createWorld(
         card.group.rotation.set(
           tilt * flight,
           T.MathUtils.lerp(angle, yaw, flight),
-          roll * (1 - flight),
+          roll * (1 - flight) + bank * flight,
           "YXZ",
         );
         card.group.scale.setScalar(size);
@@ -347,5 +355,16 @@ export function createWorld(
       };
     });
   }
-  return { animate, pick, positions };
+  function frontmost() {
+    let nearest: HoloCard | undefined;
+    for (const c of cards) {
+      if (
+        c.group.visible &&
+        (!nearest || c.group.position.z > nearest.group.position.z)
+      )
+        nearest = c;
+    }
+    return nearest?.index ?? -1;
+  }
+  return { animate, pick, positions, frontmost };
 }

@@ -68,6 +68,13 @@ export async function startHands(video, overlay, onFrame, onFailure, signal) {
     return;
   }
   signal.addEventListener("abort", stopVideo, { once: true });
+  // A stream can end while the model is loading, before the first inference.
+  const track = stream.getVideoTracks()[0];
+  if (!track || track.readyState === "ended") {
+    stopVideo();
+    return onFailure();
+  }
+  track.addEventListener("ended", onFailure, { signal });
   document.getElementById("handState").textContent = "正在加载手势模型…";
   video.srcObject = stream;
   let recognizer;
@@ -138,7 +145,6 @@ export async function startHands(video, overlay, onFrame, onFailure, signal) {
     return;
   }
   signal.addEventListener("abort", close, { once: true });
-  stream.getVideoTracks()[0].addEventListener("ended", onFailure, { signal });
   let interval = 42,
     at = -Infinity;
   const tick = (time) => {
@@ -156,6 +162,7 @@ export async function startHands(video, overlay, onFrame, onFailure, signal) {
         const top = result.gestures?.[i]?.[0];
         return {
           landmarks,
+          world: result.worldLandmarks?.[i],
           gesture: top ? top.categoryName : "None",
           score: top ? top.score : 0,
         };

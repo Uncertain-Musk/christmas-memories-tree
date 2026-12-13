@@ -493,116 +493,66 @@ select {
     transition: none !important;
   }
 }
-
-#jukebox {
-  pointer-events: none;
+#winter {
   position: absolute;
-  z-index: 4;
-  right: 3.4vw;
-  top: max(98px, 11vh);
+  inset: -1px;
+  background:
+    linear-gradient(
+      180deg,
+      #030a16a3 0%,
+      #030d211c 23%,
+      #07112600 55%,
+      #04162650 79%,
+      #031126c7
+    ),
+    url("data:image/webp;base64,@@VILLAGE@@") center / 100% 100%;
+  transition:
+    filter 0.66s,
+    opacity 0.66s;
 }
-#trackList {
-  pointer-events: auto;
-  width: min(345px, 92vw);
-  padding: 12px 17px;
-  border-radius: 21px;
-  background: #081725f5;
-  max-height: 72vh;
-  overflow: auto;
-}
-#trackList small {
-  display: block;
-  line-height: 1.55;
-  font-size: 12px;
-  color: #adbdce;
-  overflow-wrap: anywhere;
-}
-.trackHead,
-#songs > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-#songs > div {
-  border-bottom: 1px solid #ffdc9917;
-}
-#songs button {
-  display: block;
-  flex: 1;
-  text-align: left;
-  padding: 8px 0;
-  font-size: 14px;
-  min-width: 0;
-}
-#songs button[aria-current="true"],
-#songs a,
-.trackHead label,
-#boxOnly {
-  color: var(--champagne);
-}
-#songs a {
-  padding: 10px;
-  text-decoration: none;
-}
-.trackHead label,
-#boxOnly {
-  cursor: pointer;
-  font-size: 13px;
-  padding: 8px;
-}
-#songs {
-  margin: 6px 0 12px;
-}
-#spotify {
-  pointer-events: auto;
-  width: min(305px, 89vw);
-  margin-left: auto;
-  border-radius: 13px;
-  overflow: hidden;
-  transition: opacity 0.55s;
-  box-shadow: 0 10px 28px #0002;
-}
-#spotify iframe {
-  border: 0;
-  width: 100%;
-  height: 80px;
-  display: block;
-}
-#jukebox:has(#trackList[hidden]) #spotify.rest {
-  opacity: 0;
-  pointer-events: none;
-  visibility: hidden;
-}
-#spotify:not(:empty) + #trackList {
-  margin-top: 7px;
-  max-height: calc(100dvh - 205px);
-}
-@media (max-width: 760px) {
-  #jukebox {
-    top: 72px;
-  }
-  #spotify:not(:empty) + #trackList {
-    max-height: calc(100dvh - 172px);
+@media (max-aspect-ratio: 4/5) {
+  #winter {
+    background-image:
+      linear-gradient(#0611249c 1%, #04142712 24%, #03142a22 72%, #020817bd),
+      url("data:image/webp;base64,@@PORTRAIT@@");
   }
 }
-#trackClose {
-  min-width: 30px;
-  min-height: 30px;
+body.inspect #winter {
+  filter: blur(13px);
+  opacity: 0.32;
+}
+body.scatter #winter {
+  opacity: 0.5;
+}
+#world {
+  position: relative;
+}
+.wordmark {
+  text-shadow:
+    0 2px 8px #040412,
+    0 0 20px #01142d;
+}
+#guide {
+  background: #020b17a8;
+  border-radius: 1.6em;
+  padding: 5px 14px;
+  backdrop-filter: blur(7px);
+}
+#pointer.locked {
+  box-shadow:
+    0 0 19px #fff291,
+    inset 0 0 10px #fac548;
+  transform: translate(-50%, -50%) scale(0.85);
 }
 @media (max-width: 500px) {
-  #jukebox {
-    right: 12px;
-    top: 74px;
-  }
   #camera {
     padding: 0 6px;
   }
   #camera svg {
     display: none;
   }
-  #trackList {
-    max-height: 76vh;
+  .wordmark em {
+    font-size: 12px;
   }
 }
 @media (max-width: 365px) {

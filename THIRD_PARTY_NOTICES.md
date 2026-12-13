@@ -17,4 +17,4 @@ Google [Gesture Recognizer](https://ai.google.dev/edge/mediapipe/solutions/visio
 
 辅助制卡使用 Python、Pillow、NumPy、SciPy、ONNX Runtime 和 Playwright。可选的抠图模型由用户本机提供或从 [rembg 模型发布页](https://github.com/danielgatis/rembg/releases/tag/v0.0.0) 下载，未将抠图权重放入仓库与成品。模型来源与使用条件见 [BiRefNet](https://github.com/ZhengPeng7/BiRefNet) 和 [U²-Net](https://github.com/xuebinqin/U-2-Net)。
 
-演示照片是为此项目新生成的虚构冬日场景，见[样片创作记录](docs/样片创作.md)。未使用参考仓库的相片、卡背、音轨或用户私人相册。星轨图案、祝福及传统歌曲 Jingle Bells 的 Web Audio 八音盒编配由本项目制作。歌单通过 [Spotify 官方嵌入接口](https://developer.spotify.com/documentation/embeds/references/iframe-api) 在线加载。第三方歌曲录音没有复制到仓库、网页包或 Skill。照片及用户输入不在代码 MIT 许可范围内。
+演示照片是为此项目新生成的虚构冬日场景，见[样片创作记录](docs/样片创作.md)。未使用参考仓库的相片、卡背、音轨或用户私人相册。横屏与竖屏雪镇远景由 ImageGen 为本项目原创生成。星轨图案、祝福及传统旋律 Jingle Bells 和 Silent Night 的 Web Audio 八音盒编配由本项目制作。无需第三方音乐服务或音频文件。照片及用户输入不在代码 MIT 许可范围内。

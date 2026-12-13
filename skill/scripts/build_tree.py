@@ -10,8 +10,8 @@ import zipfile
 
 SKILL = Path(__file__).resolve().parents[1]
 RUNTIME = SKILL / "assets" / "runtime"
-HTML = "星屑藏片.html"
-FULL = "星屑藏片-完整版.zip"
+HTML = "圣诞拾光树.html"
+FULL = "圣诞拾光树-完整版.zip"
 SLOT = '<script type="application/json" id="collection">null</script>'
 LAYERS = ("thumb", "mid", "bg", "fg")
 

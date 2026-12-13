@@ -47,7 +47,7 @@ def check_page(browser, url, output, mobile=False, offline=False, full_show=Fals
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text[:300]) if m.type == "error" else None)
     page.on("requestfailed", lambda r: errors.append(r.url[:120]))
-    page.goto(url + ("&" if "?" in url else "?") + "debug&camera=off&music=local")
+    page.goto(url + ("&" if "?" in url else "?") + "debug&camera=off")
     page.wait_for_function("window.__starlit?.positions().length > 0")
     ev = page.evaluate
     pause = page.wait_for_timeout

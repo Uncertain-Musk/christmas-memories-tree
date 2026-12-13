@@ -13,7 +13,7 @@ with sync_playwright() as p:
     page = context.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(args.url + "?debug&camera=off&music=local")
+    page.goto(args.url + "?debug&camera=off")
     page.wait_for_function("window.__starlit?.positions().length===8")
     page.wait_for_timeout(900)
     assert page.evaluate("""() => {
@@ -35,6 +35,49 @@ with sync_playwright() as p:
     page.wait_for_function("__starlit.positions().some(p=>p.ready)")
     page.locator("#close").click()
     page.wait_for_function("__starlit.positions().every(p=>!p.ready)")
+    page.locator("#gallery").click()
+    page.wait_for_timeout(1150)
+    assert page.evaluate("""()=>{
+        const {state:s,positions,feed,frontmost}=__starlit
+        const all=positions().sort((a,b)=>b.depth-a.depth)
+        const front=all[0].index
+        if(front!==frontmost())return false
+        const off=all.find(a=>a.index!==front&&a.x<.45)
+        const p=Array.from({length:21},()=>({x:.52,y:.48,z:0}))
+        p[0].y=.64;p[5].x=.45;p[17].x=.59
+        p[8]={x:.5-(off.x-.5)/1.28,y:.5+(off.y-.5)/1.24,z:0}
+        const h={landmarks:p,gesture:"Pointing_Up",score:1}
+        for(let i=0;i<4;i++)feed([h],13+i*.055)
+        if(s.hovered!==off.index)return false
+        p[8].y+=.06
+        feed([h],13.24)
+        if(s.selected!==front)return false
+        h.gesture='Open_Palm'
+        feed([h],13.37)
+        p.forEach(v=>{v.x-=.084;v.y-=.038})
+        feed([h],13.45)
+        if(s.followX<.10||s.followY<.06)return false
+        const temp=p[5];p[5]=p[17];p[17]=temp
+        feed([h],13.56);feed([h],13.62);feed([h],13.75)
+        if(!s.back)return false
+        const other=p[5];p[5]=p[17];p[17]=other
+        feed([h],13.98);feed([h],14.05)
+        return !s.back && s.selected===front
+    }""")
+    page.locator("#close").click()
+    page.locator("#free").click()
+    page.wait_for_timeout(1100)
+    assert page.evaluate("""()=>{
+        const {state:s,positions,feed}=__starlit
+        const q=positions().sort((a,b)=>b.depth-a.depth)[0]
+        const p=Array.from({length:21},()=>({x:.4,y:.5,z:0}))
+        p[0].y=.65;p[8]={x:.5-(q.x-.5)/1.28,y:.5+(q.y-.5)/1.24,z:0}
+        const h={landmarks:p,gesture:"Pointing_Up",score:1}
+        feed([h],17);feed([h],17.07);p[8].y+=.054;feed([h],17.14)
+        return s.selected===q.index
+    }""")
+    page.locator("#close").click()
+    page.wait_for_timeout(950)
     page.evaluate("""()=>{const d=navigator.mediaDevices;
         window.cameraFn=d.getUserMedia.bind(d);
         d.getUserMedia=()=>Promise.reject(new DOMException("denied","NotAllowedError"))
@@ -42,6 +85,15 @@ with sync_playwright() as p:
     page.locator("#camera").click()
     page.wait_for_function("tip.textContent.includes('权限')")
     page.evaluate("()=>{navigator.mediaDevices.getUserMedia=window.cameraFn;tip.textContent=''}")
+    # Device lost during model initialization must not leave an inert camera panel.
+    def disconnect(route):
+        page.evaluate("video.srcObject.getVideoTracks()[0].dispatchEvent(new Event('ended'))")
+        route.abort()
+    page.route("**/vision_bundle.mjs", disconnect)
+    page.locator("#camera").click()
+    page.wait_for_function("handPanel.hidden && tip.textContent.includes('手势识别不可用')")
+    assert page.evaluate("!video.srcObject")
+    page.unroute("**/vision_bundle.mjs", disconnect)
     page.route("**/vision_bundle.mjs", lambda route: route.abort())
     page.locator("#camera").click()
     page.wait_for_function("tip.textContent.includes('模型')")
@@ -53,5 +105,5 @@ with sync_playwright() as p:
     page.wait_for_function("document.querySelector('#music').getAttribute('aria-pressed')==='true'")
     page.locator("#music").click()
     assert not errors, errors
-    print("point + pinch, lost tracking, permission denied, failed module, audio toggle OK")
+    print("point, pinch, down tap, front card, palm flip, following, lost tracking, permission denied, failed module, audio toggle OK")
     b.close()

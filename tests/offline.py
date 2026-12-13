@@ -9,7 +9,7 @@ cli.add_argument("--channel", default=None)
 args = cli.parse_args()
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel=args.channel, args=[
-        "--use-fake-device-for-media-stream", "--enable-unsafe-swiftshader"
+        "--use-fake-device-for-media-stream", "--disable-gpu", "--enable-unsafe-swiftshader"
     ])
     page = browser.new_page(offline=True, permissions=["camera"])
     page.on("pageerror", lambda err:print(str(err)[:280]))
@@ -22,14 +22,19 @@ with sync_playwright() as pw:
             return original(opts)
         }})()
     """)
-    page.goto((args.folder / "星屑藏片.html").resolve().as_uri() + "?debug")
+    page.goto((args.folder / "圣诞拾光树.html").resolve().as_uri() + "?debug")
     page.wait_for_function("/入镜|已识别/.test(handState.textContent)", timeout=48000)
     print(page.evaluate("[window.requests,video.srcObject?.active,handState.textContent]"))
     assert page.evaluate("window.requests===1 && video.srcObject.active")
     page.locator("#camera").click()
     assert page.evaluate("!video.srcObject && handPanel.hidden")
     page.wait_for_function("document.querySelector('#music').getAttribute('aria-pressed')==='true'")
-    assert page.evaluate("trackState.textContent.includes('八音盒')")
+    assert page.locator("#music").get_attribute("title") == "暂停八音盒"
+    page.locator("#camera").click()
+    page.wait_for_function("/入镜|已识别/.test(handState.textContent) && video.srcObject?.active", timeout=48000)
+    assert page.evaluate("window.requests===2 && video.currentTime>0")
+    page.locator("#camera").click()
+    assert page.evaluate("!video.srcObject && handPanel.hidden")
     page.locator("#gallery").click()
     page.wait_for_function("__starlit.state.orbit > 0.12")
     print("Embedded recognition, stream release, offline audio and idle orbit OK")

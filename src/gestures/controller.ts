@@ -3,15 +3,31 @@ import { startHands, classifyPose } from "./hands.js";
 import { GestureEngine } from "./gestures.js";
 import { PoseLibrary, poseFeatures } from "./poses.js";
 
-type Point = { x: number; y: number };
-type Hand = { landmarks: Point[]; gesture: string; score: number };
+import {
+  FingerTap,
+  PalmMotion,
+  pointing as isPointer,
+  type Point,
+} from "./motion";
+type Hand = {
+  landmarks: Point[];
+  world?: Point[];
+  gesture: string;
+  score: number;
+};
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const el = (id: string) => document.getElementById(id)!;
 export function gestures(
   s: Experience,
   pick: (x: number, y: number, snap: boolean) => number,
   notify: (msg: string) => void,
+  frontmost: () => number,
 ) {
+  const tap = new FingerTap(),
+    palm = new PalmMotion();
+  let tracked = -1,
+    flipAt = -10,
+    modeKey = "";
   let poses = new PoseLibrary();
   let recording = 0,
     samples: ReturnType<typeof poseFeatures>[] = [];
@@ -36,14 +52,15 @@ export function gestures(
       s.advance(time, name);
       return;
     }
-    if (s.mode === "show" || time - lastAction < 0.55) return;
+    if (s.mode === "show" || (name !== "heart" && time - lastAction < 0.55))
+      return;
     if (s.inspecting) {
       if (name === "snap") s.back = !s.back;
       else if (name === "wipe") s.next(drift < 0 ? 1 : -1);
       else if (name === "fist") s.close();
       else return;
     } else {
-      if (name === "heart") s.showLayout("heart");
+      if (name === "heart" && s.layout !== "heart") s.showLayout("heart");
       else if (name === "fist") s.showLayout("tree");
       else if (name === "open" && s.layout === "tree") s.showLayout("gallery");
       else return;
@@ -53,6 +70,11 @@ export function gestures(
   const engine = new GestureEngine(dispatch);
   function reset() {
     engine.reset();
+    palm.reset();
+    tap.reset();
+    s.releaseHand();
+    tracked = -1;
+    drift = 0;
     pointer.hidden = true;
     hold = "";
     lock = latch = -1;
@@ -90,7 +112,24 @@ export function gestures(
       }
       return;
     }
-    if (time - last > 0.32 && last > 0) reset();
+    if (time - last > 0.46 && last > 0) reset();
+    const key = s.mode + "/" + s.layout + "/" + s.page;
+    if (key !== modeKey) {
+      tap.reset();
+      palm.reset();
+      lock = latch = -1;
+      modeKey = key;
+      engine.reset();
+    }
+    if (s.selected !== tracked) {
+      tracked = s.selected;
+      palm.reset();
+      tap.reset();
+      latch = lock = -1;
+      span = 0;
+      expiry = 0;
+      engine.reset();
+    }
     if (!hands.length) {
       el("handState").textContent = "等待双手入镜";
       pointer.hidden = true;
@@ -106,7 +145,15 @@ export function gestures(
     last = time;
     el("handState").textContent =
       hands.length === 2 ? "双手已识别" : "单手已识别";
+    const before = s.selected;
     engine.update(hands, time, hands);
+    if (s.selected !== before) return;
+    if (s.mode === "build" && s.stage === 2 && engine.debug.swept) {
+      el("handState").textContent =
+        "画圆 " +
+        Math.min(98, Math.round((engine.debug.swept * 100) / 0.78)) +
+        "%";
+    }
     const two = hands.length === 2;
     const learned = two
       ? poses.match(hands, new Set(["ground", "grow", "snow", "gifts"]))
@@ -134,7 +181,9 @@ export function gestures(
       hold = gesture;
       heldAt = time;
     }
-    if (gesture && time - heldAt > 0.34) dispatch(gesture);
+    if (gesture && time - heldAt > (gesture === "heart" ? 0.18 : 0.34))
+      dispatch(gesture);
+    if (s.selected !== before) return;
     pointer.hidden = true;
     if (s.mode !== "free") return;
     if (s.inspecting) {
@@ -144,14 +193,44 @@ export function gestures(
         span = d;
       } else {
         span = 0;
-        if (!fist) s.aim((x - 0.5) * 1.8, (center.y - 0.5) * 1.15);
+        if (!fist) {
+          const motion = palm.update(p, time, h.world);
+          if (motion.flip && time - flipAt > 0.18) {
+            s.back = !s.back;
+            flipAt = time;
+            lastAction = time;
+          }
+          s.followX = clamp(motion.dx * 2.15, -0.84, 0.84);
+          s.followY = clamp(-motion.dy * 2.4, -0.86, 0.86);
+          s.roll = motion.roll * 0.6;
+          s.aim(
+            motion.dx * 1.45 + motion.yaw * 0.53,
+            motion.dy * 1.05 + motion.pitch * 0.47,
+          );
+          el("handState").textContent = s.back
+            ? "翻回掌心 · 握拳收回"
+            : "翻手看卡背 · 握拳收回";
+        }
       }
       return;
     }
     const ratio = distance(p[4], p[8]) / Math.max(distance(p[0], p[9]), 0.025);
+    const pointing = isPointer(p, h.score > 0.34 ? h.gesture : "None");
+    const tapped = !two && !open && tap.update(p, time, pointing);
+    if (tapped) {
+      const index =
+        s.layout === "gallery" ? frontmost() : time < expiry ? latch : lock;
+      if (index >= 0) {
+        s.open(index);
+        lastAction = time;
+        latch = lock = -1;
+        return;
+      }
+    }
+    if (two || open || fist) tap.reset();
     if (
       !two &&
-      ratio < 0.36 &&
+      ratio < 0.45 &&
       !pinched &&
       latch >= 0 &&
       time < expiry &&
@@ -164,9 +243,7 @@ export function gestures(
       return;
     }
     if (ratio > 0.53) pinched = false;
-    const pointing =
-      h.gesture === "Pointing_Up" ||
-      (distance(p[8], p[0]) > distance(p[6], p[0]) * 1.18 && !open && !fist);
+
     if (!two && pointing) {
       const u = clamp(0.5 + (0.5 - p[8].x) * 1.28),
         v = clamp(0.5 + (p[8].y - 0.5) * 1.24);
@@ -178,10 +255,17 @@ export function gestures(
         lock = hit;
         since = time;
       }
-      if (lock >= 0 && time - since > 0.14) {
+      if (lock >= 0 && time - since >= 0.055) {
         latch = lock;
-        expiry = time + 0.35;
+        expiry = time + 0.46;
       }
+      pointer.classList.toggle("locked", time < expiry);
+      el("handState").textContent =
+        s.layout === "gallery"
+          ? "下点打开最前一张"
+          : time < expiry
+            ? "已瞄准 · 下点或捏合"
+            : "食指指向照片";
       s.idleUntil = time + 0.55;
     } else {
       lock = -1;
@@ -271,6 +355,7 @@ export function gestures(
     feed,
     stop,
     reset,
+
     request: () => {
       if (!camera) void toggle();
     },

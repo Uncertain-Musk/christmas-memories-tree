@@ -3,10 +3,10 @@ export type Layout = "tree" | "gallery" | "heart";
 export const steps = [
   ["ground", "唤醒", "双手平放，唤起星光"],
   ["grow", "生长", "指尖相靠，双手上抬"],
-  ["circle", "装饰", "用食指画一个圆"],
+  ["circle", "装饰", "食指慢慢画一圈，顺逆时针都可以"],
   ["snap", "点亮", "打个响指，点亮树顶星"],
   ["snow", "飘雪", "双掌朝向镜头展开"],
-  ["heart", "祝福", "双手比心，送出祝福"],
+  ["heart", "祝福", "食指在上、拇指在下，双手相对比心"],
 ];
 export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const smooth = (x: number) => {
@@ -22,6 +22,12 @@ export class Experience {
   hovered = -1;
   yaw = 0;
   pitch = 0;
+  followX = 0;
+  followY = 0;
+  roll = 0;
+  releaseHand() {
+    this.followX = this.followY = this.roll = 0;
+  }
   zoom = 1;
   treeZoom = 1;
   view = 0;
@@ -100,6 +106,7 @@ export class Experience {
     this.yaw = this.view ? 0.31 : -0.12;
   }
   close() {
+    this.releaseHand();
     this.selected = -1;
     this.hovered = -1;
     this.yaw = this.pitch = this.view = 0;

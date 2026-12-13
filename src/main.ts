@@ -3,7 +3,6 @@ import {
   Sparkles,
   Camera,
   Music2,
-  ListMusic,
   CircleHelp,
   Maximize,
   Orbit,
@@ -22,7 +21,7 @@ import {
 import { createWorld } from "./scene/world";
 import { gestures } from "./gestures/controller";
 import { Experience, clamp, steps } from "./interaction/state";
-import { installPlaylist } from "./cinematic/playlist";
+import { startMusicBox } from "./cinematic/music";
 import { direct } from "./cinematic/show";
 import type { Collection } from "./cards/card";
 
@@ -52,7 +51,6 @@ async function run() {
       Sparkles,
       Camera,
       Music2,
-      ListMusic,
       CircleHelp,
       Maximize,
       Orbit,
@@ -75,7 +73,7 @@ async function run() {
   if (!data.cards?.length) throw new Error("找不到照片");
   el("title").textContent = data.title;
   el("wish").textContent = data.wish;
-  document.title = data.title + " · Starlit Christmas Tree";
+  document.title = data.title + " · Christmas Memories Tree";
   el("offlineNote").hidden = !inline;
 
   el("full").hidden = !document.fullscreenEnabled;
@@ -83,8 +81,8 @@ async function run() {
   const state = new Experience(data.cards.length),
     s = state;
   const world = createWorld(canvas, data, s, notify);
-  const hands = gestures(s, world.pick, notify);
-  const music = installPlaylist(notify);
+  const hands = gestures(s, world.pick, notify, world.frontmost);
+  const music = startMusicBox();
   let until = now() + 22;
   const params = new URLSearchParams(location.search);
   s.started = now();
@@ -104,6 +102,7 @@ async function run() {
       __starlit: {
         state,
         positions: world.positions,
+        frontmost: world.frontmost,
         feed: hands.feed,
         pick: world.pick,
       },
@@ -195,6 +194,7 @@ async function run() {
       span = pinch();
       return;
     }
+    s.releaseHand();
     start = e;
     dragged = taking;
     multi = false;
@@ -315,6 +315,59 @@ async function run() {
     phase = "",
     prevCard = -1,
     prevStage = 0;
+  let lastHint = "",
+    hintDue = 0;
+  const hintPools = {
+    tree: [
+      "张开手掌，让照片散成画廊",
+      "双手比心，送出冬日祝福",
+      "伸出食指，指向照片再轻轻下点",
+      "指向照片后捏合，摘取一张闪卡",
+    ],
+    gallery: [
+      "食指向下点一下，打开最前方的照片",
+      "左右移动手掌，转动画廊",
+      "握拳把星光聚回树上",
+      "双手比心，让照片围成心形",
+    ],
+    heart: ["握拳回到圣诞树", "指向喜欢的照片，捏合摘取"],
+    manual: [
+      "拖动树身，看看背后的照片",
+      "点击右侧爱心，展开祝福",
+      "点一下照片，摘取全息卡",
+      "点轨道图标，打开旋转画廊",
+    ],
+    manualGallery: [
+      "点最前面的照片，打开闪卡",
+      "左右拖动，找一张喜欢的照片",
+      "再点一次轨道图标，回到树上",
+    ],
+    manualHeart: ["点一张照片，翻到背面读祝福", "再点一次爱心，回到树上"],
+  };
+  function randomHint(t: number) {
+    if (
+      t < hintDue ||
+      s.mode !== "free" ||
+      s.inspecting ||
+      start ||
+      s.hovered >= 0 ||
+      document.hidden ||
+      document.querySelector("dialog[open]")
+    )
+      return;
+    const camera = !el("handPanel").hidden;
+    const pool = camera
+      ? hintPools[s.layout]
+      : s.layout === "tree"
+        ? hintPools.manual
+        : s.layout === "gallery"
+          ? hintPools.manualGallery
+          : hintPools.manualHeart;
+    const available = pool.filter((msg) => msg !== lastHint);
+    lastHint = available[Math.floor(Math.random() * available.length)];
+    guide(lastHint);
+    hintDue = t + 8 + Math.random() * 4;
+  }
   function ui(t: number) {
     const show = s.mode === "show",
       build = s.mode === "build",
@@ -332,6 +385,8 @@ async function run() {
     ].join("/");
     if (key === current) return;
     key = current;
+    document.body.classList.toggle("inspect", view);
+    document.body.classList.toggle("scatter", s.layout !== "tree");
     el("modes").hidden = el("side").hidden = !home;
     el("viewer").hidden = show || !view;
     el("prev").hidden = el("next").hidden = s.count === 1;
@@ -355,11 +410,18 @@ async function run() {
     const next = [s.mode, s.layout, s.stage, s.selected, s.page].join("/");
     if (phase === next) return;
     phase = next;
+    hintDue = t + 6.5;
     until = t + 22;
     if (show) guide("");
     else if (view)
       guide(
-        s.selected + 1 + " / " + s.count + "　拖动倾斜 · 轻点翻面 · 横划换卡",
+        s.selected +
+          1 +
+          " / " +
+          s.count +
+          (!el("handPanel").hidden
+            ? "　移动手掌 · 翻手翻面 · 握拳放回"
+            : "　拖动倾斜 · 轻点翻面 · 横划换卡"),
       );
     else if (build) {
       const step = steps[s.stage];
@@ -368,7 +430,12 @@ async function run() {
         : "自由探索";
       guide(step?.[2] || "", false);
     } else if (s.layout === "tree") guide("拖动旋转 · 点击照片摘取闪卡");
-    else if (s.layout === "gallery") guide("左右拖动画廊 · 点击照片摘取闪卡");
+    else if (s.layout === "gallery")
+      guide(
+        !el("handPanel").hidden
+          ? "食指下点 · 打开最前方的闪卡"
+          : "左右拖动画廊 · 点击照片摘取闪卡",
+      );
     else guide("");
   }
   function frame() {
@@ -390,6 +457,7 @@ async function run() {
     )
       s.changePage(1);
     ui(t);
+    randomHint(t);
     world.animate(t, dt, elapsed);
     requestAnimationFrame(frame);
   }

@@ -12,6 +12,7 @@ uniform float time, density, growth, burst, ribbon, snow, flash;
 varying vec3 light;
 varying float star;
 void main(){
+  star=0.;
   float kind = motion.z;
   float seed = motion.y;
   vec3 p = position;
@@ -33,6 +34,20 @@ void main(){
     float wave = exp(-abs(1.-h-flash)*22.);
     power *= (1.+wave*3.);
     size *= 1.+wave;
+    // Adjacent tips share a slow envelope, with independent short glints.
+    vec3 patchId=floor(position*vec3(.7,.94,.7));
+    float k=fract(sin(dot(patchId,vec3(17.8,49.1,81.3)))*483.73);
+    float beat=time*(.13+.23*k)+k*31.;
+    float glint=pow(max(0.,sin(beat*6.283+sin(1.54*time+seed)*.36)),15.);
+    float pulse=glint*(.22+.78*fract(seed*3.71));
+    power*=.89+pulse*(kind>1.5?1.15:1.78);
+    size*=1.+pulse*.43;
+    if(kind<1.5 && fract(seed*35.7)>.972){
+      float sparkle=pow(max(0.,sin(time*(1.2+fract(seed)*3.)+seed*4.7)),33.);
+      star=sparkle;
+      size+=1.25*sparkle;
+      power+=sparkle*sprout*(1.-burst)*2.65;
+    }
   }else if(kind<3.5){
     p.y = mod(p.y-time*(.38+fract(seed)*1.45)+20.,41.)-20.;
     p.x += sin(seed+time*.57)*.67;
@@ -42,10 +57,21 @@ void main(){
     p.x += .66*cos(time*.18+seed);
   }else if(kind<5.5){
     power = (1.-burst)*smoothstep(0.,.8,growth);
+  }else{
+    float age=fract(time*(.084+.113*fract(seed*.27))+seed);
+    float life=smoothstep(0.,.13,age)*(1.-smoothstep(.53,1.,age));
+    float phase=atan(p.z,p.x)+age*(.36+.7*fract(seed))+.13*sin(time*.89+seed);
+    float radius=length(p.xz)+age*(2.+5.*fract(seed*.83));
+    float h=(p.y+9.)/18.;
+    p.xz=radius*vec2(cos(phase),sin(phase));
+    p.y+=age*(1.5+5.*fract(seed*.71))+.4*sin(time*1.37+seed);
+    power=life*(1.-burst)*smoothstep(h,h+.08,growth);
+    twinkle=.75+.25*sin(time*3.6+seed);
+    size*=.72+.62*life;
   }
   vec4 mv = modelViewMatrix*vec4(p,1.);
   light = tint*power*twinkle;
-  star = float(fract(seed*43.)>.948 && kind!=3.);
+  star = max(star,float(fract(seed*43.)>.948 && kind!=3.));
   gl_Position=projectionMatrix*mv;
   gl_PointSize=clamp(size*density/max(-mv.z,1.),1.1,140.);
   if (power<.008) gl_Position=vec4(3.,3.,3.,1.);
@@ -339,6 +365,16 @@ export function createLights(scene: T.Scene, mobile: boolean, accent: string) {
       0.66 + rand() * 0.88,
       5,
       0.16 * (1 - y / 5.5),
+    );
+  }
+  for (let i = 0; i < (mobile ? 340 : 740); i++) {
+    const h = rand() * 0.93;
+    fir.add(
+      polar((1 - h) * 6.87 + 0.24, tau * rand(), 17.6 * h - 8.54),
+      i % 6 === 0 ? "#fff7dc" : i % 7 === 0 ? "#8ae8cd" : "#ffc366",
+      0.11 + rand() ** 2 * 0.54,
+      6,
+      1.8 + rand() * 0.7,
     );
   }
   fir.mount(mainGroup, u);

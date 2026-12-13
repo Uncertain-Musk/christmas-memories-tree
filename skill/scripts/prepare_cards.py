@@ -20,7 +20,7 @@ def prepare_collection(paths, site, config, qa):
     folder = site / "prints"
     folder.mkdir(parents=True, exist_ok=True)
     collection = {
-        "title": config.get("title") or "星屑藏片",
+        "title": config.get("title") or "圣诞拾光树",
         "wish": config.get("wish") or DEFAULT_WISH,
         "cards": [],
     }

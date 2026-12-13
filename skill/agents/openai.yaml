@@ -1,4 +1,4 @@
 interface:
-  display_name: "星屑藏片 · 全息圣诞树"
+  display_name: "圣诞拾光树 · Christmas Memories Tree"
   short_description: "将一组照片制成可旋转、点亮和翻面的个性化全息圣诞树礼物"
   default_prompt: "用 $starlit-christmas-tree 把我上传的照片做成一棵可亲手点亮的全息圣诞树，交付离线网页与完整手势版。"
