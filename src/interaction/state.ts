@@ -140,12 +140,15 @@ export class Experience {
       return;
     this.rotate(this.velocity * dt);
     this.velocity *= Math.exp(-4.2 * dt);
-    if (
-      this.layout === "tree" &&
-      this.hovered < 0 &&
-      now > this.idleUntil &&
-      !reduced
-    )
-      this.rotation += dt * 0.067;
+    if (this.hovered >= 0 || now < this.idleUntil) return;
+    const pace = reduced ? 0.24 : 1;
+    if (this.layout === "tree") {
+      this.rotation +=
+        dt *
+        pace *
+        (0.142 + 0.085 * Math.exp(-Math.max(0, now - this.started) / 6));
+    } else if (this.layout === "gallery") {
+      this.orbit += (dt * pace * this.visible) / 48;
+    }
   }
 }

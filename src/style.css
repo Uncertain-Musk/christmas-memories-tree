@@ -376,12 +376,13 @@ select {
   .wordmark {
     gap: 8px;
   }
-  .wordmark svg,
-  #camera span {
+  .wordmark svg {
     display: none;
   }
   #camera {
-    padding: 0;
+    padding: 0 8px;
+    font-size: 12px;
+    gap: 4px;
   }
   em {
     font-size: 14px;
@@ -461,6 +462,23 @@ select {
     width: 84vw;
   }
 }
+@media (max-width: 410px) {
+  #full {
+    display: none;
+  }
+  .wordmark em {
+    font-size: 12px;
+  }
+  .controls button {
+    min-width: 31px;
+  }
+}
+@media (max-width: 345px) {
+  .wordmark em,
+  #camera svg {
+    display: none;
+  }
+}
 @media (max-width: 360px) {
   #full {
     display: none;
@@ -473,5 +491,128 @@ select {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+}
+
+#jukebox {
+  pointer-events: none;
+  position: absolute;
+  z-index: 4;
+  right: 3.4vw;
+  top: max(98px, 11vh);
+}
+#trackList {
+  pointer-events: auto;
+  width: min(345px, 92vw);
+  padding: 12px 17px;
+  border-radius: 21px;
+  background: #081725f5;
+  max-height: 72vh;
+  overflow: auto;
+}
+#trackList small {
+  display: block;
+  line-height: 1.55;
+  font-size: 12px;
+  color: #adbdce;
+  overflow-wrap: anywhere;
+}
+.trackHead,
+#songs > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#songs > div {
+  border-bottom: 1px solid #ffdc9917;
+}
+#songs button {
+  display: block;
+  flex: 1;
+  text-align: left;
+  padding: 8px 0;
+  font-size: 14px;
+  min-width: 0;
+}
+#songs button[aria-current="true"],
+#songs a,
+.trackHead label,
+#boxOnly {
+  color: var(--champagne);
+}
+#songs a {
+  padding: 10px;
+  text-decoration: none;
+}
+.trackHead label,
+#boxOnly {
+  cursor: pointer;
+  font-size: 13px;
+  padding: 8px;
+}
+#songs {
+  margin: 6px 0 12px;
+}
+#spotify {
+  pointer-events: auto;
+  width: min(305px, 89vw);
+  margin-left: auto;
+  border-radius: 13px;
+  overflow: hidden;
+  transition: opacity 0.55s;
+  box-shadow: 0 10px 28px #0002;
+}
+#spotify iframe {
+  border: 0;
+  width: 100%;
+  height: 80px;
+  display: block;
+}
+#jukebox:has(#trackList[hidden]) #spotify.rest {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+#spotify:not(:empty) + #trackList {
+  margin-top: 7px;
+  max-height: calc(100dvh - 205px);
+}
+@media (max-width: 760px) {
+  #jukebox {
+    top: 72px;
+  }
+  #spotify:not(:empty) + #trackList {
+    max-height: calc(100dvh - 172px);
+  }
+}
+#trackClose {
+  min-width: 30px;
+  min-height: 30px;
+}
+@media (max-width: 500px) {
+  #jukebox {
+    right: 12px;
+    top: 74px;
+  }
+  #camera {
+    padding: 0 6px;
+  }
+  #camera svg {
+    display: none;
+  }
+  #trackList {
+    max-height: 76vh;
+  }
+}
+@media (max-width: 365px) {
+  .wordmark em {
+    display: none;
+  }
+  .controls button {
+    min-width: 28px;
+  }
+  h1 {
+    font-size: 18px;
   }
 }

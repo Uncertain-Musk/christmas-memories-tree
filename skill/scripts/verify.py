@@ -47,7 +47,7 @@ def check_page(browser, url, output, mobile=False, offline=False, full_show=Fals
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text[:300]) if m.type == "error" else None)
     page.on("requestfailed", lambda r: errors.append(r.url[:120]))
-    page.goto(url + ("&" if "?" in url else "?") + "debug")
+    page.goto(url + ("&" if "?" in url else "?") + "debug&camera=off&music=local")
     page.wait_for_function("window.__starlit?.positions().length > 0")
     ev = page.evaluate
     pause = page.wait_for_timeout
@@ -58,7 +58,8 @@ def check_page(browser, url, output, mobile=False, offline=False, full_show=Fals
     def shot(name, delay=1100):
         pause(delay)
         page.screenshot(path=output / (prefix + name + ".jpg"), quality=94)
-    assert page.locator("#camera").is_visible() != offline
+    assert page.locator("#camera").is_visible()
+    assert (page.locator("#local-vision").count() == 1) == offline
     shot("tree")
     pick = ev("""()=>__starlit.positions().filter(p=>p.visible && p.x>.07&&p.x<.93&&p.y<.81)
             .sort((a,b)=>b.depth-a.depth).find(p=>__starlit.pick(p.x,p.y)===p.index)""")

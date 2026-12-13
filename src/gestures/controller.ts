@@ -199,6 +199,7 @@ export function gestures(
     reset();
     el("handPanel").hidden = true;
     el("camera").setAttribute("aria-pressed", "false");
+    el("camera").querySelector("span")!.textContent = "摄像头";
     training.close();
   }
   async function toggle() {
@@ -214,7 +215,8 @@ export function gestures(
     const current = camera;
     el("handPanel").hidden = false;
     el("camera").setAttribute("aria-pressed", "true");
-    el("handState").textContent = "正在准备手势识别…";
+    el("camera").querySelector("span")!.textContent = "关闭相机";
+    el("handState").textContent = "请允许使用摄像头…";
     const failure = () => {
       if (camera === current) {
         stop();
@@ -236,7 +238,7 @@ export function gestures(
         e instanceof DOMException && e.name === "NotReadableError"
           ? "摄像头被占用或无法读取，关闭其他摄像应用后重试"
           : e instanceof DOMException && e.name === "NotAllowedError"
-            ? "未获得摄像头权限，可用鼠标或触屏继续"
+            ? "请在地址栏的权限设置中允许摄像头，再点右上角重试"
             : "无法启动摄像头或识别模型，请用鼠标或触屏继续",
       );
     }
@@ -265,5 +267,12 @@ export function gestures(
     reset();
   };
   addEventListener("pagehide", stop);
-  return { feed, stop, reset };
+  return {
+    feed,
+    stop,
+    reset,
+    request: () => {
+      if (!camera) void toggle();
+    },
+  };
 }

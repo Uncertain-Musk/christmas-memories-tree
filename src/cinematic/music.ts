@@ -1,4 +1,4 @@
-// An original eight-bar miniature. Short upper partials give each key its glassy attack.
+// Music-box arrangement of the traditional Jingle Bells refrain. Short upper partials give each key its glassy attack.
 export class Music {
   private ctx?: AudioContext;
   private master?: GainNode;
@@ -52,41 +52,56 @@ export class Music {
   }
   private schedule() {
     const melody = [
-      81, 0, 76, 78, 0, 73, 74, 78, 83, 81, 0, 0, 80, 0, 76, 73, 71, 73, 69, 0,
-      76, 0, 0, 0, 78, 0, 81, 85, 0, 83, 81, 76, 78, 74, 0, 0, 73, 76, 80, 83,
-      81, 80, 81, 0, 0, 0, 0, 0,
+      76, 76, 76, 0, 76, 76, 76, 0, 76, 79, 72, 74, 76, 0, 0, 0, 77, 77, 77, 77,
+      77, 76, 76, 76, 76, 74, 74, 76, 74, 0, 79, 0, 76, 76, 76, 0, 76, 76, 76,
+      0, 76, 79, 72, 74, 76, 0, 0, 0, 77, 77, 77, 77, 77, 76, 76, 76, 79, 79,
+      77, 74, 72, 0, 0, 0,
     ];
-    const root = [50, 47, 52, 45, 42, 50, 52, 45];
+    const root = [
+      48, 48, 48, 48, 53, 48, 55, 55, 48, 48, 48, 48, 53, 48, 55, 48,
+    ];
     if (this.next < this.ctx!.currentTime) this.next = this.ctx!.currentTime;
     while (this.next < this.ctx!.currentTime + 0.3) {
       const i = this.beat % melody.length;
       if (melody[i]) this.note(melody[i], this.next, 0.063, 2.8, true);
-      const bass = root[Math.floor(i / 6)];
+      const bass = root[Math.floor(i / 4)];
       this.note(
-        bass + [0, 7, 14, 19, 14, 7][i % 6],
+        bass + [0, 7, 12, 19][i % 4],
         this.next,
-        i % 6 ? 0.033 : 0.075,
+        i % 4 ? 0.033 : 0.075,
         3.3,
       );
-      this.next += 0.415;
+      this.next += 0.31;
       this.beat++;
     }
   }
-  async toggle() {
+  play(onStarted: () => void) {
     if (!this.ctx) {
       this.ctx = new AudioContext();
       this.master = this.ctx.createGain();
       this.master.connect(this.ctx.destination);
     }
+    const ctx = this.ctx;
     if (this.active) {
-      clearInterval(this.timer);
-      this.active = false;
-      await this.ctx.suspend();
+      onStarted();
       return;
     }
-    await this.ctx.resume();
-    this.active = true;
-    this.schedule();
-    this.timer = window.setInterval(() => this.schedule(), 130);
+    void ctx
+      .resume()
+      .then(() => {
+        if (this.ctx !== ctx || this.active || ctx.state !== "running") return;
+        this.active = true;
+        this.schedule();
+        this.timer = window.setInterval(() => this.schedule(), 130);
+        onStarted();
+      })
+      .catch(() => {});
+  }
+  stop() {
+    clearInterval(this.timer);
+    this.active = false;
+    if (this.ctx) void this.ctx.close();
+    this.ctx = undefined;
+    this.beat = this.next = 0;
   }
 }

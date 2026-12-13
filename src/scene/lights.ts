@@ -125,6 +125,72 @@ function crystal() {
   return mesh;
 }
 
+// Reuse the tree's cut crystal, metal palette and halo as a miniature armillary.
+export function createOrrery(scene: T.Scene, accent: string) {
+  const center = new T.Group();
+  scene.add(center);
+  const gem = crystal();
+  gem.position.y = 0;
+  gem.scale.setScalar(1.52);
+  center.add(gem);
+  const bloom = new T.Sprite(
+    new T.SpriteMaterial({
+      map: haloTexture(),
+      opacity: 0.64,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  bloom.scale.setScalar(8.5);
+  bloom.position.z = 0.6;
+  center.add(bloom);
+  const frame = new T.Group();
+  center.add(frame);
+  const gold = new T.MeshStandardMaterial({
+    color: accent,
+    metalness: 0.96,
+    roughness: 0.21,
+    emissive: 0x6f451c,
+  });
+  const colors = [
+    gold,
+    ...[0x0d6651, 0x96243b].map(
+      (color) =>
+        new T.MeshStandardMaterial({ color, metalness: 0.48, roughness: 0.21 }),
+    ),
+  ];
+  const sphere = new T.SphereGeometry(1, 24, 18);
+  for (let i = 0; i < 3; i++) {
+    const r = 2.24 + i * 0.36;
+    const rail = new T.Mesh(
+      new T.TorusGeometry(r, i === 1 ? 0.024 : 0.014, 8, 128),
+      gold,
+    );
+    rail.rotation.order = "ZXY";
+    rail.rotation.z = i * 1.04;
+    rail.rotation.x = i === 0 ? 0.26 : 0.94;
+    frame.add(rail);
+    for (let j = 0; j < 8; j++) {
+      const orb = new T.Mesh(sphere, colors[j === 0 ? i : 0]);
+      const a = (j * tau) / 8 + i * 1.53;
+      orb.position.set(r * Math.cos(a), r * Math.sin(a), 0);
+      orb.scale.setScalar(j === 0 ? 0.29 : j === 4 ? 0.15 : 0.047);
+      rail.add(orb);
+    }
+  }
+  return (time: number, amount: number, portrait: boolean) => {
+    center.visible = amount > 0.005;
+    if (!center.visible) return;
+    center.position.y = 0.94 + 0.16 * Math.sin(time * 1.2);
+    center.scale.setScalar(amount * (portrait ? 0.77 : 1.03));
+    gem.rotation.y = 0.57 * Math.sin(time * 0.62);
+    gem.rotation.z = 0.12 * Math.sin(time * 0.51);
+    bloom.material.opacity = 0.55 + 0.12 * Math.sin(time * 1.7);
+    frame.rotation.z = time * 0.21;
+    frame.rotation.x = 0.28 * Math.sin(time * 0.52);
+  };
+}
+
 function haloTexture() {
   const el = document.createElement("canvas");
   el.width = el.height = 512;

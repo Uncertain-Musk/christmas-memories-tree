@@ -1,4 +1,22 @@
 import { test } from "node:test";
+test("tree turns immediately and gallery orbits, pauses for picking and resumes", () => {
+  const s = new Experience(8);
+  s.tick(1, 0.1, false);
+  assert(s.rotation > 0);
+  s.showLayout("gallery");
+  s.tick(2, 0.1, true);
+  const orbit = s.orbit;
+  assert(orbit > 0);
+  s.hovered = 5;
+  s.tick(3, 0.1, false);
+  assert.equal(s.orbit, orbit);
+  s.open(5);
+  s.tick(4, 0.1, false);
+  assert.equal(s.orbit, orbit);
+  s.close();
+  s.tick(5, 0.1, false);
+  assert(s.orbit > orbit);
+});
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";

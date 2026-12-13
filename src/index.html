@@ -14,12 +14,23 @@
   <header>
     <div class="wordmark"><i data-lucide="sparkles"></i><div><h1 id="title">星屑藏片</h1><em>Starlit Christmas Tree</em></div></div>
     <div class="controls glass">
-      <button id="camera" aria-label="手势控制" title="手势控制"><i data-lucide="hand"></i><span>手势</span></button>
+      <button id="camera" aria-label="摄像头手势识别" title="开启或关闭摄像头手势"><i data-lucide="camera"></i><span>摄像头</span></button>
       <button id="music" aria-label="音乐" title="开启或关闭音乐"><i data-lucide="music-2"></i></button>
+      <button id="playlist" title="圣诞歌单" aria-label="圣诞歌单"><i data-lucide="list-music"></i></button>
       <button id="help" aria-label="操作说明" title="操作说明"><i data-lucide="circle-help"></i></button>
       <button id="full" aria-label="全屏" title="全屏"><i data-lucide="maximize"></i></button>
     </div>
   </header>
+  <aside id="jukebox">
+    <div id="spotify"></div>
+    <div id="trackList" class="glass" hidden>
+      <div class="trackHead"><strong>圣诞歌单</strong><button id="trackClose" aria-label="收起歌单"><i data-lucide="x"></i></button></div>
+      <small id="trackState"></small>
+      <div id="songs"></div>
+      <small>Spotify 可能仅提供试听。可选本地歌曲，按英文曲名匹配或从选中曲目起依次播放。</small>
+      <div class="trackHead"><button id="boxOnly">八音盒</button><label for="musicFiles">导入本地歌曲</label><input id="musicFiles" type="file" multiple accept="audio/*" hidden></div>
+    </div>
+  </aside>
   <div id="message" hidden><span>✦</span><p id="wish"></p></div>
   <div id="tip" role="status"></div>
   <section id="handPanel" hidden>
@@ -62,6 +73,8 @@
     <p>拖动旋转圣诞树，点击照片摘卡。点右侧的轨道图标进入画廊，爱心图标展开祝福。滚轮或双指可以缩放。</p>
     <h3>看闪卡</h3>
     <p>缓慢向右拖动，越过约 15° 换景。点卡片翻面，快速横划换卡。也可以按 ← → 切换、空格翻面、A / B 换景、Esc 返回。</p>
+    <h3>圣诞歌单</h3>
+    <p>页面尝试自动播放。没有声音时，请点击音符或播放器的播放键。歌单里可选原唱试听、八音盒或导入本地歌曲。手机和电脑的播放权限可能不同。</p>
     <h3>亲手点亮</h3>
     <p>跟着底部提示搭建。点金色按钮也能完成每一步。</p>
     <div id="cameraHelp">
@@ -70,7 +83,7 @@
       <p>赏卡时移动手掌改变角度，挥手换卡，双手拉开缩放，响指翻面，握拳放回。摄像头画面仅在本机处理。</p>
       <button id="diagnose">切换手势调试数据</button>
     </div>
-    <p id="offlineNote" hidden>离线单文件支持鼠标、触屏和键盘。用完整版的本地启动入口或 HTTPS 网页开启摄像头手势。</p>
+    <p id="offlineNote" hidden>本文件内置识别模型。若预览器禁止摄像头，请用桌面 Edge 或 Chrome 直接打开文件，或使用 HTTPS 在线版。</p>
   </dialog>
   <dialog id="training">
     <form method="dialog"><button aria-label="关闭"><i data-lucide="x"></i></button></form>

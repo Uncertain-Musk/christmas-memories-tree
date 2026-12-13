@@ -13,7 +13,7 @@ with sync_playwright() as p:
     page = context.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(args.url + "?debug")
+    page.goto(args.url + "?debug&camera=off&music=local")
     page.wait_for_function("window.__starlit?.positions().length===8")
     page.wait_for_timeout(900)
     assert page.evaluate("""() => {
@@ -48,7 +48,8 @@ with sync_playwright() as p:
     assert page.evaluate("!video.srcObject && handPanel.hidden")
     page.locator("#gallery").click()
     page.wait_for_function("__starlit.state.layout==='gallery'")
-    page.locator("#music").click()
+    if page.locator("#music").get_attribute("aria-pressed") != "true":
+        page.locator("#music").click()
     page.wait_for_function("document.querySelector('#music').getAttribute('aria-pressed')==='true'")
     page.locator("#music").click()
     assert not errors, errors

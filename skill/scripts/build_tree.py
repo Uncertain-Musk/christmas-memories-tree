@@ -2,6 +2,7 @@
 import argparse
 import base64
 import json
+import gzip
 from pathlib import Path
 import shutil
 import tempfile
@@ -29,7 +30,15 @@ def pack(site, output):
     if template.count(SLOT) != 1:
         raise RuntimeError("找不到运行时的相册入口，请重新构建")
     raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    offline = template.replace(SLOT, SLOT.replace("null", raw))
+    # Keep both SIMD and scalar WASM available without file:// fetch requests.
+    bundle = {}
+    for key in ("vision_bundle.mjs", "models/gesture_recognizer.task",
+                "wasm/vision_wasm_internal.js", "wasm/vision_wasm_internal.wasm",
+                "wasm/vision_wasm_nosimd_internal.js", "wasm/vision_wasm_nosimd_internal.wasm"):
+        packed = gzip.compress((site / key).read_bytes(), compresslevel=6, mtime=0)
+        bundle[key] = base64.b64encode(packed).decode("ascii")
+    assets = '<script type="application/json" id="local-vision">' + json.dumps(bundle) + '</script>'
+    offline = template.replace(SLOT, assets + SLOT.replace("null", raw), 1)
     (output / HTML).write_text(offline, encoding="utf8")
     shutil.copyfile(SKILL / "scripts" / "launch.py", site / "launch.py")
     (site / "启动.cmd").write_bytes(b'@echo off\r\ncd /d "%~dp0"\r\npy -3 launch.py || python launch.py\r\npause\r\n')

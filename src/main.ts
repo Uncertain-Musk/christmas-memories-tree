@@ -1,8 +1,9 @@
 import {
   createIcons,
   Sparkles,
-  Hand,
+  Camera,
   Music2,
+  ListMusic,
   CircleHelp,
   Maximize,
   Orbit,
@@ -21,7 +22,7 @@ import {
 import { createWorld } from "./scene/world";
 import { gestures } from "./gestures/controller";
 import { Experience, clamp, steps } from "./interaction/state";
-import { Music } from "./cinematic/music";
+import { installPlaylist } from "./cinematic/playlist";
 import { direct } from "./cinematic/show";
 import type { Collection } from "./cards/card";
 
@@ -49,8 +50,9 @@ async function run() {
   createIcons({
     icons: {
       Sparkles,
-      Hand,
+      Camera,
       Music2,
+      ListMusic,
       CircleHelp,
       Maximize,
       Orbit,
@@ -75,16 +77,27 @@ async function run() {
   el("wish").textContent = data.wish;
   document.title = data.title + " · Starlit Christmas Tree";
   el("offlineNote").hidden = !inline;
-  el("cameraHelp").hidden = el("camera").hidden = Boolean(inline);
+
   el("full").hidden = !document.fullscreenEnabled;
   const canvas = el("world") as HTMLCanvasElement;
   const state = new Experience(data.cards.length),
     s = state;
   const world = createWorld(canvas, data, s, notify);
   const hands = gestures(s, world.pick, notify);
-  const music = new Music();
+  const music = installPlaylist(notify);
   let until = now() + 22;
   const params = new URLSearchParams(location.search);
+  s.started = now();
+  if (params.get("camera") !== "off" && !params.has("demo")) {
+    const request = () => {
+      if (!document.hidden) {
+        document.removeEventListener("visibilitychange", request);
+        hands.request();
+      }
+    };
+    if (document.hidden) document.addEventListener("visibilitychange", request);
+    else request();
+  }
   if (params.has("debug")) el("debug").hidden = false;
   if (params.has("debug"))
     Object.assign(window, {
@@ -139,10 +152,7 @@ async function run() {
   click("close", close);
   click("flip", flip);
   click("view", () => s.switchView());
-  click("music", async () => {
-    await music.toggle();
-    el("music").setAttribute("aria-pressed", String(music.active));
-  });
+
   click("help", () => (el("instructions") as HTMLDialogElement).showModal());
   click("full", () => {
     if (document.fullscreenElement) document.exitFullscreen();
@@ -367,6 +377,7 @@ async function run() {
       dt = Math.min(0.075, elapsed);
     last = t;
     if (s.mode === "show") direct(s, t);
+    if (start) s.idleUntil = t + 1.25;
     s.tick(t, dt, reduce.matches);
     if (
       t > until &&

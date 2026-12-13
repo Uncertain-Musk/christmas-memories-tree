@@ -2,6 +2,52 @@
 // Reports up to two hands per frame and draws the hand skeleton over the mirrored camera feed.
 let GestureRecognizer;
 
+// Only unpack the offline resources after camera permission, inside this document.
+async function resources(urls) {
+  const embedded = document.getElementById("local-vision");
+  if (!embedded) {
+    const vision = await import(
+      /* @vite-ignore */ new URL("./vision_bundle.mjs", document.baseURI).href
+    );
+    return {
+      vision,
+      fileset: await vision.FilesetResolver.forVisionTasks("./wasm"),
+      model: { modelAssetPath: "./models/gesture_recognizer.task" },
+    };
+  }
+  const pack = JSON.parse(embedded.textContent);
+  async function bytes(key) {
+    const chunks = atob(pack[key]);
+    const raw = new Uint8Array(chunks.length);
+    for (let i = 0; i < raw.length; i++) raw[i] = chunks.charCodeAt(i);
+    const decoded = new Blob([raw])
+      .stream()
+      .pipeThrough(new DecompressionStream("gzip"));
+    return new Uint8Array(await new Response(decoded).arrayBuffer());
+  }
+  async function resource(key, mime = "text/javascript") {
+    const url = URL.createObjectURL(
+      new Blob([await bytes(key)], { type: mime }),
+    );
+    urls.push(url);
+    return url;
+  }
+  const script = await resource("vision_bundle.mjs");
+  const vision = await import(/* @vite-ignore */ script);
+  const simd = await vision.FilesetResolver.isSimdSupported();
+  const prefix = simd
+    ? "wasm/vision_wasm_internal"
+    : "wasm/vision_wasm_nosimd_internal";
+  const fileset = {
+    wasmLoaderPath: await resource(prefix + ".js"),
+    wasmBinaryPath: await resource(prefix + ".wasm", "application/wasm"),
+  };
+  return {
+    vision,
+    fileset,
+    model: { modelAssetBuffer: await bytes("models/gesture_recognizer.task") },
+  };
+}
 const TIPS = new Set([4, 8, 12, 16, 20]);
 
 export async function startHands(video, overlay, onFrame, onFailure, signal) {
@@ -22,17 +68,24 @@ export async function startHands(video, overlay, onFrame, onFailure, signal) {
     return;
   }
   signal.addEventListener("abort", stopVideo, { once: true });
+  document.getElementById("handState").textContent = "正在加载手势模型…";
   video.srcObject = stream;
   let recognizer;
-  let fileset;
+  let fileset, model;
+  const urls = [];
+  const release = () =>
+    urls.splice(0).forEach((url) => URL.revokeObjectURL(url));
+  signal.addEventListener("abort", release, { once: true });
   try {
     await video.play();
-    const vision = await import(
-      /* @vite-ignore */ new URL("./vision_bundle.mjs", document.baseURI).href
-    );
-    GestureRecognizer = vision.GestureRecognizer;
-    const { FilesetResolver } = vision;
-    fileset = await FilesetResolver.forVisionTasks("./wasm");
+    const data = await resources(urls);
+    if (signal.aborted) {
+      release();
+      return;
+    }
+    GestureRecognizer = data.vision.GestureRecognizer;
+    fileset = data.fileset;
+    model = data.model;
     try {
       recognizer = await GestureRecognizer.createFromOptions(
         fileset,
@@ -47,6 +100,7 @@ export async function startHands(video, overlay, onFrame, onFailure, signal) {
   } catch (error) {
     // Do not leave the camera light on when start-up fails.
     stopVideo();
+    release();
     throw error;
   }
   // Phones pause the video when the tab is hidden; resume it when it comes back.
@@ -61,7 +115,7 @@ export async function startHands(video, overlay, onFrame, onFailure, signal) {
   function options(delegate) {
     return {
       baseOptions: {
-        modelAssetPath: "./models/gesture_recognizer.task",
+        ...model,
         delegate,
       },
       runningMode: "VIDEO",

@@ -40,10 +40,9 @@ export function gallery(
     Math.cos(arcAngle) *
       arcRadius *
       (1 - 0.27 * Math.max(0, Math.sin(arcAngle))),
-    1.6 +
-      Math.sin(time * 1.45 + visIdx) * 0.09 +
-      isCenter * 0.22 -
-      (1 - Math.sin(arcAngle)) * 3.25,
+    1.25 +
+      Math.sin(time * 1.05 + visIdx) * 0.16 -
+      Math.sin(arcAngle) * (portrait ? 5.2 : 5.32),
     Math.sin(arcAngle) * arcRadius * 0.86,
   );
 

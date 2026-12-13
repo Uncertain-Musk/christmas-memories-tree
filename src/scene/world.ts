@@ -1,6 +1,6 @@
 import * as T from "three";
 import { createOrnaments, mainGroup, updateOrnaments } from "./ornaments.js";
-import { createLights } from "./lights";
+import { createLights, createOrrery } from "./lights";
 import { HoloCard, type Collection } from "../cards/card";
 import { gallery, heartLine, heartPositions, treeSlot } from "../cards/layout";
 import { Experience, approach, smooth, clamp } from "../interaction/state";
@@ -28,6 +28,8 @@ export function createWorld(
   const mobile = matchMedia("(pointer: coarse)").matches;
   createOrnaments(scene, renderer, mobile, data.accent);
   const light = createLights(scene, mobile, data.accent);
+  const jewel = createOrrery(scene, data.accent);
+  let orbitGlow = 0;
   display.environment = closeUp.environment = scene.environment;
   closeUp.add(new T.AmbientLight(0xfff2dd, 1.45));
   const line = new T.Line(
@@ -204,6 +206,8 @@ export function createWorld(
     const l = levels(s, now);
     const targetBurst = s.layout === "tree" ? 0 : 1;
     burst = approach(burst, targetBurst, 3.6, dt);
+    orbitGlow = approach(orbitGlow, s.layout === "gallery" ? 1 : 0, 4, dt);
+    jewel(now, orbitGlow, portrait);
     const heart = s.layout === "heart";
     line.material.opacity = approach(
       line.material.opacity,
@@ -214,7 +218,7 @@ export function createWorld(
     line.visible = line.material.opacity > 0.01;
     mainGroup.rotation.y = s.rotation;
     mainGroup.scale.set(1, 1, 1);
-    mainGroup.position.y = 0.72;
+    mainGroup.position.y = 0.72 + 0.105 * Math.sin(now * 1.19) * (1 - burst);
     camera.zoom = s.layout === "heart" ? 1 : s.treeZoom;
     camera.updateProjectionMatrix();
     updateOrnaments(dt, burst, l.growth, now);
