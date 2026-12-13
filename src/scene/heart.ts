@@ -1,48 +1,69 @@
 import * as T from "three";
-import { heartLine } from "../cards/layout";
+import { heartLine, heartRadius, heartSlot } from "../cards/layout";
 
-// The same arc-length parameter drives the photo slots, twin leading sparks,
-// orbiting filaments and the ripple that follows each heartbeat.
-// A domed, closed silhouette beneath the glitter. Every contour ring shares the
-// same boundary as the photo orbit. The projected normals drive the ruby sheen.
-const rubyVert = `
-uniform float age,beat,pace;
+// A closed, domed surface behind the particles keeps the star field solid.
+// Coordinates stay attached to the surface as the heartbeat expands it.
+const skyVert = `
+uniform float beat, radius;
 varying vec2 xy;
 varying float level;
 void main(){
   vec3 p=position;
   level=uv.x;
-  xy=p.xy;
-  p.xy*=1.+beat*.049;
+  xy=p.xy/radius;
+  p.xy*=1.+beat*.032;
   gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
 }`;
-const rubyFrag = `
-uniform float age,beat,pace,narrow;
+const skyFrag = `
+uniform float age,beat,pace;
 varying vec2 xy;
 varying float level;
+float hash(vec2 p) {
+  vec3 v=fract(p.xyx*vec3(.1031,.1030,.0973));
+  v+=dot(v,v.yzx+33.33);
+  return fract((v.x+v.y)*v.z);
+}
+float clouds(vec2 p) {
+  vec2 i=floor(p), f=fract(p);
+  f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),
+             mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
+}
+float haze(vec2 p){
+  float n=0.;
+  float k=.54;
+  for(int i=0;i<5;i++){
+    n+=k*clouds(p);
+    p=mat2(1.62,-1.31,1.31,1.62)*p+7.4;
+    k*=.5;
+  }
+  return n;
+}
 void main(){
-  vec2 uv=xy/vec2(mix(10.24,6.,narrow),mix(7.2,5.8,narrow));
   float t=age*pace;
+  vec2 p=xy;
   float rim=pow(level,5.);
-  float bloom=exp(-dot(uv,uv)*2.9);
-  float gleam=sin(uv.x*4.+2.6*uv.y+sin(uv.y*5.-t)*.65+t*.74);
-  float vein=sin(uv.y*8.+2.*sin(uv.x*4.+t*.67)-1.27*t);
-  vec3 ruby=mix(vec3(.18,.008,.069),vec3(.71,.027,.147),.52+.26*gleam+.21*vein);
-  ruby+=vec3(.16,.023,.045)*bloom*(.78+beat);
-  float ribbon=uv.y+.22*sin(4.*uv.x+.81*t)+.36*cos(.96*t)-.27*uv.x;
-  ruby+=vec3(.26,.073,.048)*exp(-abs(ribbon)*12.);
-  ruby+=vec3(.2,.048,.15)*exp(-abs(ribbon-.12)*23.);
-  ruby+=vec3(.5,.16,.055)*rim;
-  vec2 left=uv-vec2(-.53+.06*sin(t),.48);
-  vec2 right=uv-vec2(.56,.50+.038*cos(t));
-  ruby+=vec3(.55,.31,.23)*(exp(-dot(left,left)*13.)+.56*exp(-dot(right,right)*19.));
+  vec2 drift=vec2(.105*t,.22*sin(t*.52));
+  float cloud=haze(p*3.4+drift)-.5;
+  // A curved band of denser dust winds through the two lobes.
+  float latitude=p.y-.36*p.x-.11*sin(4.7*p.x-.5*t)-.14;
+  float dust=haze(vec2(p.x*4.,latitude*9.)+cloud*2.9-drift)-.5;
+  float lane=latitude+.41*cloud+.14*dust;
+  float veil=exp(-abs(lane)*3.4);
+  float stars=exp(-abs(lane+.065)*13.);
+  float f=.5+.47*sin(p.x*3.2+p.y*1.8+cloud*4.-t*.37);
+  vec3 color=mix(vec3(.034,.097,.237),vec3(.164,.133,.336),f);
+  color+=mix(vec3(.068,.465,.62),vec3(.45,.26,.55),f)*max(0.,.29+cloud+dust*.47+.22*beat);
+  color+=mix(vec3(.32,.73,.92),vec3(.94,.61,.58),f)*veil*(.48+dust+.18*beat);
+  color+=vec3(1.,.76,.53)*stars*max(.0,.37+dust*1.5);
+  color+=vec3(.19,.33,.49)*rim*(.64+cloud);
   float wave=fract((age-1.34)/2.24);
-  ruby+=vec3(.32,.11,.075)*exp(-abs(level-wave*2.6)*11.)*step(1.34,age);
-  float show=smoothstep(.02,.36,age+.08-uv.y*.46-.32);
-  gl_FragColor=vec4(ruby,show*.97);
+  color+=vec3(.10,.16,.18)*exp(-abs(level-wave*2.6)*9.)*step(1.34,age);
+  float show=smoothstep(.02,.36,age+.08-p.y*.46-.32);
+  gl_FragColor=vec4(color,show*.985);
 }`;
 const vertex = `
-uniform float age, beat, pace, density, narrow;
+uniform float age, beat, pace, density, narrow, turn, count;
 attribute vec3 flow;
 attribute vec3 noise;
 attribute vec2 normal2;
@@ -67,22 +88,22 @@ void main(){
   float shinePower=1.;
   float size=.15;
   vec3 p=position;
-  p.xy*=1.+beat*.049;
-  vec3 blush=vec3(1.,.14,.29);
-  vec3 honey=vec3(1.,.58,.18);
-  vec3 champagne=vec3(1.,.92,.64);
+  p.xy*=1.+beat*.032;
+  vec3 ice=vec3(.33,.76,1.);
+  vec3 pearl=vec3(.90,.69,.99);
+  vec3 champagne=vec3(1.,.88,.63);
   float gradient=.5+.5*cos(t*18.85-time*1.3+strand*1.2);
-  tint=mix(blush,honey,gradient);
+  tint=mix(ice,pearl,gradient);
   heart=0.;
   shine=0.;
   if(kind<.5){
     // Dense threads twist in depth, their tips flare when the two halves meet.
-    float spread=strand<.5?.036:.15+.13*gradient;
-    p.xy+=normal2*radius*(sin(spin)*spread+noise.y*.16);
+    float spread=strand<.5?.021:.095+.1*gradient;
+    p.xy+=normal2*radius*(sin(spin)*spread+noise.y*.093);
     p.z+=radius*cos(spin)*spread;
     size=(.113+.07*seed+.16*echo+.52*head+.44*glint*step(.96,seed))*radius;
     tint=mix(tint,champagne,clamp(head+echo*.47+glint*.34,0.,1.));
-    shinePower=(.52+1.35*glint+echo*1.4+head*3.)*(strand<.5?1.35:.76);
+    shinePower=(.13+.44*glint+echo*.43+head*2.)*(strand<.5?1.35:.76);
     shine=glint+head;
   }else if(kind<1.5){
     // A cloud of off-axis motes, with the edge of the heart kept in focus.
@@ -90,18 +111,18 @@ void main(){
     p.z+=noise.z*1.3;
     p.y+=.18*sin(seed*31.+time);
     size=(.087+.22*seed+.29*glint)*radius;
-    shinePower=.26+.92*glint+.63*echo;
+    shinePower=.18+.75*glint+.51*echo;
     shine=glint;
     if(seed<.068){
       size=(2.5+1.2*gradient)*radius;
-      shinePower=.052+.067*beat+.086*echo;
+      shinePower=.026+.035*beat+.05*echo;
     }
   }else if(kind<2.5){
-    // A second contour expands away from the photos with each pulse.
+    // A second contour expands towards the photos with each pulse.
     float spread=1.-pow(1.-cycle,2.);
     p.xy*=1.+spread*(.23+.16*seed);
     p.xy+=normal2*noise.y*.11;
-    shinePower=step(1.34,age)*(1.-cycle)*(.57+.83*glint);
+    shinePower=step(1.34,age)*(1.-cycle)*(.31+.48*glint);
     size=(.17+.18*glint)*radius;
   }else if(kind<3.5){
     float life=fract(time*.23+seed);
@@ -110,24 +131,36 @@ void main(){
     p.z+=life*1.9;
     size=(.19+.41*abs(noise.z))*radius;
     heart=1.;
-    tint=mix(blush,champagne,gradient*.7);
+    tint=mix(ice,champagne,gradient);
     shinePower=smoothstep(.0,.15,life)*(1.-smoothstep(.38,1.,life))*(.6+glint);
   }
-  else{
+  else if(kind<4.5){
     // Embers move through the volume and illuminate the interior on each beat.
     float f=sqrt(seed);
     p.xy*=f;
     p.z+=sqrt(1.-seed)*(1.42+.75*noise.z);
     p.xy+=vec2(sin(time*1.07+noise.y*14.),cos(time*.82+noise.z*18.))*.19*(1.-seed);
     float band=exp(-abs(f-cycle*2.6)*9.)*step(1.34,age);
-    tint=mix(vec3(1.,.13,.27),champagne,.35+.32*glint+.26*band);
-    size=(.10+.088*abs(noise.z)+.113*glint+.20*band)*radius;
-    shinePower=.16+.28*seed+.74*glint+band*.51;
+    tint=mix(ice,champagne,.34+.45*glint+.20*band);
+    size=(.07+.058*abs(noise.z)+.087*glint+.079*band)*radius;
+    shinePower=(.085+.076*seed+.62*glint+band*.21)*mix(.71,1.,narrow);
     if(noise.y>.979){
-      size+=glint*.93;
+      size+=glint*.69;
       shine=glint;
     }
     visible=smoothstep(.02,.38,age-.26-.065*p.y);
+  }
+  else {
+    // A tapering train of gold grains follows each moving print.
+    float lag=fract((turn-t)*count+.5);
+    float wake=1.-smoothstep(.04,.84,lag);
+    p.xy*=(1.+beat*.019)/(1.+beat*.032);
+    p.xy+=normal2*radius*(noise.y*(.07+.34*lag)+.048*sin(spin*2.));
+    size=(.073+.14*seed+.16*glint)*radius;
+    tint=mix(vec3(1.,.55,.23),champagne,glint);
+    shinePower=(.18+glint+.62*wake)*(.16+.84*wake);
+    shine=glint;
+    visible=smoothstep(.42,1.55,age);
   }
   if (kind<.5 && strand<.5 && progress>.997){
     float kiss=exp(-abs(age-1.35)*4.);
@@ -159,8 +192,27 @@ void main(){
   gl_FragColor=vec4(tint*energy,0.);
 }`;
 
-export function heartPose(portrait: boolean) {
-  return portrait ? { scale: 0.97, y: 2.52 } : { scale: 0.92, y: 3.24 };
+// Reserve the header on compact screens and the wish under the lowest card.
+// Fit in the plane at z=5, scaling the shell and the orbit together.
+export function heartPose(
+  portrait: boolean,
+  halfHeight: number,
+  header: DOMRect,
+) {
+  const plane = (halfHeight * 31) / 36;
+  const narrow =
+    innerWidth * 0.5 - innerHeight * 0.25 < innerWidth - header.left;
+  const top = narrow ? (header.bottom + 10) / innerHeight : 0.022;
+  const bottom = innerHeight < 560 ? 0.645 : 0.686;
+  const extent = portrait ? 6.99 : 8.25;
+  const scale = Math.min(1, ((bottom - top) * plane) / extent);
+  const room = extent * scale;
+  const y = T.MathUtils.clamp(
+    portrait ? 2.56 : 3.48,
+    (1 - 2 * bottom) * plane + room,
+    (1 - 2 * top) * plane - room,
+  );
+  return { scale, y };
 }
 export function createHeart(scene: T.Scene, mobile: boolean) {
   const u = {
@@ -169,6 +221,9 @@ export function createHeart(scene: T.Scene, mobile: boolean) {
     pace: { value: 1 },
     density: { value: 1 },
     narrow: { value: 0 },
+    radius: { value: 1 },
+    turn: { value: 0 },
+    count: { value: 1 },
   };
   const geometry = new T.BufferGeometry();
   const material = new T.ShaderMaterial({
@@ -183,20 +238,20 @@ export function createHeart(scene: T.Scene, mobile: boolean) {
   });
   const points = new T.Points(geometry, material);
   const group = new T.Group();
-  const ruby = new T.Mesh(
+  const sky = new T.Mesh(
     new T.BufferGeometry(),
     new T.ShaderMaterial({
       uniforms: u,
-      vertexShader: rubyVert,
-      fragmentShader: rubyFrag,
+      vertexShader: skyVert,
+      fragmentShader: skyFrag,
       transparent: true,
       depthWrite: false,
       side: T.DoubleSide,
     }),
   );
-  ruby.renderOrder = 1;
+  sky.renderOrder = 1;
   points.renderOrder = 2;
-  group.add(ruby, points);
+  group.add(sky, points);
   scene.add(group);
   points.frustumCulled = false;
   const xyz: number[] = [],
@@ -204,8 +259,8 @@ export function createHeart(scene: T.Scene, mobile: boolean) {
     flow: number[] = [],
     noise: number[] = [];
   const counts = mobile
-    ? [4200, 2100, 1050, 68, 7900]
-    : [7200, 4400, 2200, 120, 17600];
+    ? [4200, 2100, 1050, 34, 7900, 1580]
+    : [7200, 4400, 2200, 56, 14800, 2450];
   counts.forEach((n, kind) => {
     for (let i = 0; i < n; i++) {
       flow.push(
@@ -233,6 +288,9 @@ export function createHeart(scene: T.Scene, mobile: boolean) {
     now: number,
     portrait: boolean,
     density: number,
+    turn: number,
+    count: number,
+    pose: ReturnType<typeof heartPose>,
   ) => {
     group.visible = visible;
     if (!visible) {
@@ -240,12 +298,12 @@ export function createHeart(scene: T.Scene, mobile: boolean) {
       return { age: 0, beat: 0 };
     }
     if (!points.visible) start = now;
+    group.scale.set(pose.scale, pose.scale, 1);
+    group.position.y = pose.y;
     if (shape !== portrait) {
       shape = portrait;
       const curve = heartLine(portrait);
-      const { scale, y } = heartPose(portrait);
-      group.scale.set(scale, scale, 1);
-      group.position.y = y;
+      u.radius.value = heartRadius(portrait);
       const shell: number[] = [],
         uv: number[] = [],
         index: number[] = [];
@@ -261,19 +319,23 @@ export function createHeart(scene: T.Scene, mobile: boolean) {
           }
         });
       }
-      ruby.geometry.dispose();
-      ruby.geometry = new T.BufferGeometry();
-      ruby.geometry.setAttribute(
+      sky.geometry.dispose();
+      sky.geometry = new T.BufferGeometry();
+      sky.geometry.setAttribute(
         "position",
         new T.Float32BufferAttribute(shell, 3),
       );
-      ruby.geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-      ruby.geometry.setIndex(index);
+      sky.geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+      sky.geometry.setIndex(index);
+      const trail = curve.map((_, i) =>
+        heartSlot(new T.Vector3(), i / (curve.length - 1), portrait),
+      );
       for (let i = 0; i < pos.count; i++) {
+        const path = flow[i * 3 + 2] === 5 ? trail : curve;
         const t = flow[i * 3] * (curve.length - 1);
         const j = Math.floor(t),
-          a = curve[j],
-          b = curve[j + 1],
+          a = path[j],
+          b = path[j + 1],
           f = t - j;
         const dx = b.x - a.x,
           dy = b.y - a.y;
@@ -292,9 +354,11 @@ export function createHeart(scene: T.Scene, mobile: boolean) {
         : (Math.exp(-((t - 0.15) ** 2) * 46) +
             0.63 * Math.exp(-((t - 0.51) ** 2) * 53)) *
           (reduced.matches ? 0.4 : 1);
+    u.turn.value = turn;
+    u.count.value = count;
     u.age.value = age;
     u.beat.value = beat;
-    u.density.value = density;
+    u.density.value = density * pose.scale;
     u.pace.value = reduced.matches ? 0.36 : 1;
     u.narrow.value = +portrait;
     return { age, beat };

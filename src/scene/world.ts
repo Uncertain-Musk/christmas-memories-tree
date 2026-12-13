@@ -4,7 +4,7 @@ import { createHeart, heartPose } from "./heart";
 import { stardust } from "./stardust";
 import { createLights, createOrrery } from "./lights";
 import { HoloCard, type Collection } from "../cards/card";
-import { gallery, heartPositions, treeSlot } from "../cards/layout";
+import { gallery, heartSlot, heartPrintScale, treeSlot } from "../cards/layout";
 import { Experience, approach, smooth, clamp } from "../interaction/state";
 import { levels } from "../cinematic/show";
 
@@ -41,7 +41,9 @@ export function createWorld(
   let cards: HoloCard[] = [];
   let page = -1,
     portrait = false,
-    hearts: T.Vector3[] = [];
+    heartTurn = 0,
+    heartRate = 0;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let ratio = 1,
     pixelScale = 1,
     limit = 1,
@@ -96,11 +98,14 @@ export function createWorld(
       Math.ceil(canvas.height * 0.7),
     );
   }
+  let pose: ReturnType<typeof heartPose>;
+  const controls = document.querySelector(".controls")!;
   function resize() {
     ratio = innerWidth / innerHeight;
     portrait = ratio < 0.87;
     halfHeight = portrait ? Math.max(16, 8.8 / ratio) : 14.55;
     if (innerHeight < 560 && !portrait) halfHeight = 17;
+    pose = heartPose(portrait, halfHeight, controls.getBoundingClientRect());
     camera.aspect = ratio;
     camera.fov = T.MathUtils.radToDeg(2 * Math.atan(halfHeight / 36));
     camera.updateProjectionMatrix();
@@ -111,7 +116,6 @@ export function createWorld(
     );
     pixelScale = limit;
     resolution();
-    hearts = heartPositions(s.visible, portrait);
   }
   resize();
   addEventListener("resize", resize);
@@ -121,7 +125,7 @@ export function createWorld(
       page = s.page;
       active = undefined;
       flight = 0;
-      hearts = heartPositions(s.visible, portrait);
+
       cards = data.cards.slice(s.first, s.first + s.visible).map((print, i) => {
         const c = new HoloCard(print, i + s.first);
         c.group.position.copy(
@@ -224,7 +228,29 @@ export function createWorld(
     blessing = approach(blessing, heart ? 1 : 0, 5, dt);
     updateOrnaments(dt, burst, l.growth, now, 1 - 0.81 * blessing);
     const density = (canvas.height / (halfHeight * 2)) * 36 * s.treeZoom;
-    const { age, beat } = heartDust(heart, now, portrait, density);
+    if (heart) {
+      // Brake at a pointed photo so that it stays within reach during a pinch.
+      const hold =
+        s.inspecting ||
+        flight > 0.1 ||
+        (s.mode === "free" && (s.dragging || s.hovered >= 0));
+      heartRate = approach(
+        heartRate,
+        hold ? 0 : reduced.matches ? 0.22 : 1,
+        hold ? 22 : 4.5,
+        dt,
+      );
+      heartTurn = (heartTurn + (heartRate * Math.min(elapsed, 0.15)) / 26) % 1;
+    } else heartTurn = heartRate = 0;
+    const { age, beat } = heartDust(
+      heart,
+      now,
+      portrait,
+      density,
+      heartTurn,
+      cards.length,
+      pose,
+    );
     dust(
       now,
       now - s.wishAt,
@@ -297,25 +323,23 @@ export function createWorld(
         angle = slot.angle,
         roll = slot.roll;
       if (heart) {
-        p.copy(hearts[i]);
         const u = (i + 0.5) / cards.length;
+        heartSlot(p, u + heartTurn, portrait);
         const arrival = 0.08 + Math.abs(u - 0.5) * 2 * 1.26;
         const join = smooth((age - arrival + 0.45) / 0.59);
         const sway = age * 1.28 + u * 2 * Math.PI;
-        const pose = heartPose(portrait);
-        const sizePulse =
-          (1 + 0.05 * beat + 0.012 * Math.sin(sway)) * pose.scale;
+        const sizePulse = (1 + 0.019 * beat) * pose.scale;
         p.x *= sizePulse;
         p.y = p.y * sizePulse + pose.y;
-        p.z += Math.sin(sway) * 0.54;
-        p.y += Math.sin(1.4 * sway) * 0.12;
+        p.z += 0.27 * Math.sin(sway);
         size =
-          (portrait ? 0.72 : 1.09) *
-          Math.min(1, 9 / cards.length) *
-          (0.65 + 0.35 * join + 0.08 * beat);
+          pose.scale *
+          heartPrintScale(cards.length, portrait) *
+          (0.69 + 0.31 * join + 0.036 * beat) *
+          (hover ? 1.09 : 1);
         brightness = 0.65 + 0.37 * join + 0.083 * beat;
-        angle = Math.sin(sway) * 0.16;
-        roll = Math.sin(sway * 0.85) * 0.076;
+        angle = Math.sin(sway) * 0.14;
+        roll = Math.sin(sway * 0.85) * 0.067;
       } else if (s.layout === "gallery") {
         p.copy(gallery(i, cards.length, s.orbit, now, hover, portrait));
         const factor = clamp((p.z + 9) / 18);

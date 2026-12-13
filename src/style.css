@@ -258,8 +258,8 @@ nav button,
     Georgia,
     serif;
   letter-spacing: 0.025em;
-  color: #ffd0a0;
-  text-shadow: 0 0 18px #fe7a43ab;
+  color: #ffe1b1;
+  text-shadow: 0 0 18px #f5b57266;
 }
 #message:not([hidden]) span {
   animation: unveil 0.86s 0.62s both;
@@ -288,10 +288,9 @@ main::before {
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 31% 34% at 36% 37%, #a0124340, transparent),
-    radial-gradient(ellipse 30% 40% at 64% 45%, #bf482332, transparent),
-    radial-gradient(ellipse 25% 26% at center, #170618, transparent),
-    linear-gradient(#0c0518, #12081caa, #030413);
+    radial-gradient(ellipse 34% 39% at 43% 39%, #3a75ae47, transparent),
+    radial-gradient(ellipse 29% 36% at 63% 39%, #6d53a535, transparent),
+    linear-gradient(#040818, #060e21aa, #030413);
   opacity: 0;
   transition: opacity 0.72s;
 }
@@ -313,7 +312,7 @@ body.blessing main::before {
   position: absolute;
   inset: -8% -20%;
   z-index: -1;
-  background: radial-gradient(ellipse, #16051de3, transparent 70%);
+  background: radial-gradient(ellipse, #060d21d9, transparent 70%);
 }
 progress {
   height: 3px;

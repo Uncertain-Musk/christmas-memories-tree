@@ -17,13 +17,53 @@ test("tree turns immediately and gallery orbits, pauses for picking and resumes"
   s.tick(5, 0.1, false);
   assert(s.orbit > orbit);
 });
+import { Vector3 } from "three";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { Experience, steps } from "../src/interaction/state.ts";
-import { heartPositions, treeSlot, gallery } from "../src/cards/layout.ts";
+import {
+  heartSlot,
+  heartLine,
+  heartPrintScale,
+  treeSlot,
+  gallery,
+} from "../src/cards/layout.ts";
 import { direct, levels } from "../src/cinematic/show.ts";
 import { GestureEngine } from "../src/gestures/gestures.js";
+
+test("the filled heart and its clockwise orbit keep their proportions in both orientations", () => {
+  const wide = heartLine(false);
+  const tall = heartLine(true);
+  const ratio = wide[0].y / tall[0].y;
+  for (let i = 0; i < wide.length; i++)
+    assert(wide[i].distanceTo(tall[i].clone().multiplyScalar(ratio)) < 1e-6);
+  const maxX = Math.max(...wide.map((v) => v.x));
+  const maxY = Math.max(...wide.map((v) => v.y));
+  assert(maxX / maxY > 1.1 && maxX / maxY < 1.17);
+  for (const portrait of [true, false]) {
+    const at = (t) => heartSlot(new Vector3(), t, portrait);
+    assert(at(0.25).x > 0 && at(0.5).y < 0 && at(0.75).x < 0);
+    assert(at(1).equals(at(0)));
+    let min = Infinity,
+      max = 0;
+    for (let i = 0; i < 960; i++) {
+      const a = at(i / 960);
+      const d = a.distanceTo(at((i + 1) / 960));
+      min = Math.min(min, d);
+      max = Math.max(max, d);
+      for (let count = 2; count <= 12; count++) {
+        const b = at(i / 960 + 1 / count);
+        const clearance = Math.max(
+          Math.abs(a.x - b.x) / 2,
+          Math.abs(a.y - b.y) / 3,
+        );
+        assert(clearance > 1.3 * heartPrintScale(count, portrait));
+      }
+    }
+    assert(min > 0.985 * max);
+  }
+});
 
 test("dragging right moves the nearest print right with no coast until release", () => {
   for (const n of [1, 3, 8, 12])
@@ -61,11 +101,10 @@ for (const count of [1, 3, 8, 12, 13, 24, 25, 79]) {
       for (let page = 0; page < s.pages; page++) {
         assert(s.visible > 0 && s.visible <= 12);
         for (const portrait of [false, true]) {
-          const hearts = heartPositions(s.visible, portrait);
           for (let i = 0; i < s.visible; i++) {
             if (portrait) all.push(s.first + i);
             for (const p of [
-              hearts[i],
+              heartSlot(new Vector3(), (i + 0.5) / s.visible, portrait),
               treeSlot(i, s.visible, 0, 1, portrait).p,
               gallery(i, s.visible, -321.5, 8, false, portrait),
             ])

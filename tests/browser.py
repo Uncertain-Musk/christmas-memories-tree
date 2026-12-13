@@ -38,6 +38,24 @@ with sync_playwright() as p:
         s.showLayout('tree');
         return !s.inspecting
     }""")
+    # A moving card remains selectable and rejoins the same orbit on return.
+    page.locator("#heart").click()
+    page.wait_for_timeout(1650)
+    page.evaluate("window.orbitStart=__starlit.positions()[0]")
+    page.wait_for_function("""()=>{const p=__starlit.positions()[0];
+        return Math.hypot(p.x-orbitStart.x,p.y-orbitStart.y)>.026}""", timeout=7000)
+    x,y = page.evaluate("()=>{const p=__starlit.positions()[0]; return [innerWidth*p.x,innerHeight*p.y]}")
+    page.mouse.move(x,y)
+    page.wait_for_function("__starlit.state.hovered===0", timeout=3000)
+    page.wait_for_timeout(650)
+    page.mouse.click(x,y)
+    page.wait_for_function("__starlit.state.selected===0 && __starlit.positions()[0].ready")
+    page.locator("#close").click()
+    page.wait_for_function("__starlit.state.layout==='heart' && !__starlit.positions()[0].ready")
+    page.evaluate("window.orbitStart=__starlit.positions()[0]")
+    page.wait_for_function("""()=>{const p=__starlit.positions()[0];
+        return Math.hypot(p.x-orbitStart.x,p.y-orbitStart.y)>.03}""", timeout=8000)
+    page.locator("#heart").click()
     page.locator("#world").dblclick(position={"x":95,"y":290})
     assert page.evaluate("Number.isFinite(__starlit.state.wishAt)")
     page.locator("#free").click()

@@ -1,17 +1,5 @@
-// Orbital gallery, relative slots and parametric heart adapted from oxomkbk/tree-photos.js (MIT).
+// Orbital gallery and relative slots adapted from oxomkbk/tree-photos.js (MIT).
 import * as T from "three";
-function sampleHeartPoint(t: number, scaleX = 0.355, scaleY = 0.295, z = 0) {
-  const s = Math.sin(t);
-  const x = 16 * s * s * s * scaleX;
-  const y =
-    (13 * Math.cos(t) -
-      5 * Math.cos(2 * t) -
-      2 * Math.cos(3 * t) -
-      Math.cos(4 * t)) *
-    scaleY;
-  return new T.Vector3(x, y + 0.35, z);
-}
-
 const tau = 2 * Math.PI;
 export function gallery(
   visIdx: number,
@@ -49,27 +37,48 @@ export function gallery(
   return galleryPos;
 }
 
-// Equal arc-length slots avoid piling cards into the cusp of the heart.
-function heartCurve(portrait: boolean) {
-  return new T.CatmullRomCurve3(
-    Array.from({ length: 160 }, (_, i) =>
-      sampleHeartPoint(
-        (i * tau) / 160,
-        portrait ? 0.375 : 0.64,
-        portrait ? 0.4 : 0.5,
-        5,
-      ),
-    ),
-    true,
-  );
+// In world space one unit on x and y projects to the same length. Keep
+// that ratio on every screen. Ease the two cusps on the wider photo track.
+function heartPath(orbit: boolean) {
+  const path = new T.Path();
+  const notch = orbit ? 0.658 : 0.436;
+  const handle = orbit ? 0.102 : 0.018;
+  const toe = orbit ? 0.149 : 0.022;
+  path.moveTo(0, notch);
+  path.bezierCurveTo(handle, notch, 0.198, 0.88, 0.501, 0.88);
+  path.bezierCurveTo(0.802, 0.88, 1, 0.66, 1, 0.364);
+  path.bezierCurveTo(1, -0.149, toe, -0.88, 0, -0.88);
+  path.bezierCurveTo(-toe, -0.88, -1, -0.149, -1, 0.364);
+  path.bezierCurveTo(-1, 0.66, -0.802, 0.88, -0.501, 0.88);
+  path.bezierCurveTo(-0.198, 0.88, -handle, notch, 0, notch);
+  // CurvePath.getPoint uses cumulative segment lengths and getPointAt on each cubic.
+  return Array.from({ length: 961 }, (_, i) => path.getPoint(i / 960));
 }
-export function heartPositions(n: number, portrait: boolean) {
-  const line = heartCurve(portrait);
-  return Array.from({ length: n }, (_, i) => line.getPointAt((i + 0.5) / n));
+const contour = heartPath(false),
+  orbit = heartPath(true);
+export function heartRadius(portrait: boolean) {
+  return portrait ? 4.9 : 5.69;
 }
 export function heartLine(portrait: boolean) {
-  return heartCurve(portrait).getSpacedPoints(480);
+  return contour.map((p) => p.clone().multiplyScalar(heartRadius(portrait)));
 }
+export function heartPrintScale(n: number, portrait: boolean) {
+  return (portrait ? 0.765 : 0.96) * Math.min(1, 8 / n);
+}
+export function heartSlot(target: T.Vector3, phase: number, portrait: boolean) {
+  const u = (phase - Math.floor(phase)) * (orbit.length - 1);
+  const i = Math.floor(u),
+    a = orbit[i],
+    b = orbit[i + 1],
+    f = u - i;
+  const r = heartRadius(portrait) * 1.284;
+  return target.set(
+    (a.x + (b.x - a.x) * f) * r,
+    (a.y + (b.y - a.y) * f) * r,
+    5,
+  );
+}
+
 export function treeSlot(
   i: number,
   n: number,

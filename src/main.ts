@@ -79,6 +79,9 @@ async function run() {
   el("offlineNote").hidden = !inline;
 
   el("full").hidden = !document.fullscreenEnabled;
+  const online =
+    location.protocol === "https:" || location.protocol === "http:";
+  el("share").hidden = !online;
   const canvas = el("world") as HTMLCanvasElement;
   const state = new Experience(data.cards.length),
     s = state;
@@ -124,8 +127,7 @@ async function run() {
     };
   }
   // Local files have no public address. Strip debug and camera-on flags from shared URLs.
-  if (location.protocol === "https:" || location.protocol === "http:") {
-    el("share").hidden = false;
+  if (online) {
     click("share", async () => {
       const link = new URL(location.pathname, location.origin);
       link.searchParams.set("camera", "off");
