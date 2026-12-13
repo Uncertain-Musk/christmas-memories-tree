@@ -3,6 +3,7 @@ import {
   Sparkles,
   Camera,
   Music2,
+  Share2,
   CircleHelp,
   Maximize,
   Orbit,
@@ -51,6 +52,7 @@ async function run() {
       Sparkles,
       Camera,
       Music2,
+      Share2,
       CircleHelp,
       Maximize,
       Orbit,
@@ -86,7 +88,12 @@ async function run() {
   let until = now() + 22;
   const params = new URLSearchParams(location.search);
   s.started = now();
-  if (params.get("camera") !== "off" && !params.has("demo")) {
+  const touch = matchMedia("(pointer: coarse)").matches;
+  if (
+    (params.get("camera") === "on" ||
+      (!touch && params.get("camera") !== "off")) &&
+    !params.has("demo")
+  ) {
     const request = () => {
       if (!document.hidden) {
         document.removeEventListener("visibilitychange", request);
@@ -113,6 +120,34 @@ async function run() {
       fn();
       until = now() + 22;
     };
+  }
+  // Local files have no public address. Strip debug and camera-on flags from shared URLs.
+  if (location.protocol === "https:" || location.protocol === "http:") {
+    el("share").hidden = false;
+    click("share", async () => {
+      const link = new URL(location.pathname, location.origin);
+      link.searchParams.set("camera", "off");
+      if (s.mode === "show") link.searchParams.set("demo", "1");
+      const url = link.href;
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: document.title,
+            text: "送你一棵圣诞拾光树，摘一张照片，翻面看看。",
+            url,
+          });
+          return;
+        } catch (e) {
+          if (e instanceof DOMException && e.name === "AbortError") return;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        notify("链接已复制，可以发给朋友了");
+      } catch {
+        window.prompt("复制链接，分享圣诞树", url);
+      }
+    });
   }
   const free = () => s.setMode("free", now());
   const build = () => {
@@ -332,6 +367,7 @@ async function run() {
     ],
     heart: ["握拳回到圣诞树", "指向喜欢的照片，捏合摘取"],
     manual: [
+      "点右上角摄像头，试试手势摘卡",
       "拖动树身，看看背后的照片",
       "点击右侧爱心，展开祝福",
       "点一下照片，摘取全息卡",

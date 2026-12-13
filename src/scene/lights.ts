@@ -8,11 +8,14 @@ const polar = (r: number, a: number, y: number) =>
 const pointVert = `
 attribute vec3 tint;
 attribute vec3 motion;
-uniform float time, density, growth, burst, ribbon, snow, flash;
+uniform float time, density, growth, burst, ribbon, snow, flash, gallery;
+varying float frost;
 varying vec3 light;
 varying float star;
 void main(){
   star=0.;
+  frost=0.;
+  vec3 hue=tint;
   float kind = motion.z;
   float seed = motion.y;
   vec3 p = position;
@@ -29,6 +32,38 @@ void main(){
     if(kind>1.5) power *= smoothstep(h-.015,h+.075,ribbon);
     float phi = seed+time*.045;
     vec3 cloud = normalize(vec3(sin(phi),cos(phi*8.13),cos(phi))) * (9.+17.*fract(seed*.31));
+    // A golden leading edge and a delayed ice-blue echo run from the skirt to the star.
+    float travel=mod(time*.093+.11,1.32)-.1;
+    float d=travel-h;
+    float gold=exp(-abs(d)*39.);
+    float ice=exp(-abs(d-.085)*50.);
+    if(kind<.5){
+      frost=1.;
+      float phase=atan(p.z,p.x);
+      float drift=.13*sin(time*1.45+phase*4.+h*17.);
+      p.y+=drift+.05*sin(2.*time+seed);
+      p.xz*=1.+.015*sin(phase*6.+time)+.06*gold;
+      hue=mix(hue,vec3(1.,.73,.32),.88*gold);
+      power*=.78+gold*1.8+ice*1.6;
+      size*=1.+.26*ice;
+    }else if(kind>1.5){
+      float lead=exp(-abs(d)*380.);
+      float tail=exp(-abs(d)*48.)*step(0.,d);
+      size*=1.+lead*.72+.26*tail;
+      power*=.88+2.7*lead+.99*tail;
+      star=lead;
+    }
+    // Carry the tree's fine particles along two curved arms into the gallery.
+    if(kind<.5){
+      float arm=step(.5,fract(seed*.17))*3.14159;
+      float r=.95+pow(fract(seed*.84),1.35)*6.8;
+      float a=arm+r*.96+time*.28+.32*sin(seed*6.)+1.8*(1.-burst);
+      vec3 spiral=vec3(cos(a)*r,.19*r*sin(a)+.24*sin(seed*7.)+.25,sin(a)*r);
+      cloud=mix(cloud,spiral,gallery);
+      power*=1.+1.85*gallery;
+      float spin=burst*(1.-burst)*5.4;
+      p.xz=mat2(cos(spin),-sin(spin),sin(spin),cos(spin))*p.xz;
+    }
     p = mix(p,cloud,burst);
     power *= 1.-burst*.84;
     float wave = exp(-abs(1.-h-flash)*22.);
@@ -45,7 +80,7 @@ void main(){
     if(kind<1.5 && fract(seed*35.7)>.972){
       float sparkle=pow(max(0.,sin(time*(1.2+fract(seed)*3.)+seed*4.7)),33.);
       star=sparkle;
-      size+=1.25*sparkle;
+      size+=mix(1.15,.22,frost)*sparkle;
       power+=sparkle*sprout*(1.-burst)*2.65;
     }
   }else if(kind<3.5){
@@ -70,13 +105,14 @@ void main(){
     size*=.72+.62*life;
   }
   vec4 mv = modelViewMatrix*vec4(p,1.);
-  light = tint*power*twinkle;
+  light = hue*power*twinkle;
   star = max(star,float(fract(seed*43.)>.948 && kind!=3.));
   gl_Position=projectionMatrix*mv;
-  gl_PointSize=clamp(size*density/max(-mv.z,1.),1.1,140.);
+  gl_PointSize=clamp(size*density/max(-mv.z,1.),1.1+frost*.5,140.);
   if (power<.008) gl_Position=vec4(3.,3.,3.,1.);
 }`;
 const pointFrag = `
+varying float frost;
 varying vec3 light;
 varying float star;
 void main(){
@@ -84,6 +120,7 @@ void main(){
   float r=length(xy);
   if(r>1.)discard;
   float core=exp(-r*r*62.)+.22*exp(-r*r*7.)+.065*(1.-r);
+  core=mix(core,exp(-r*r*5.5),frost);
   float rays=star*.56*exp(-min(xy.x,xy.y)*57.)*pow(1.-r,2.);
   gl_FragColor=vec4(light*(core+rays),0.);
 }`;
@@ -254,6 +291,7 @@ export function createLights(scene: T.Scene, mobile: boolean, accent: string) {
     ribbon: { value: 1.15 },
     snow: { value: 1 },
     flash: { value: -2 },
+    gallery: { value: 0 },
   };
   const fir = new Glitter(),
     air = new Glitter(),
@@ -266,7 +304,7 @@ export function createLights(scene: T.Scene, mobile: boolean, accent: string) {
       const a = (i / count) * tau + tier * 0.6 + rand() * 0.05;
       const radius = (6.82 * (1 - h) + 0.26) * (0.81 + rand() * 0.26);
       const y = h * 17.55 - 8.46 + rand() * 0.59;
-      const n = mobile ? 24 : 38;
+      const n = mobile ? 18 : 31;
       for (let j = 0; j < n; j++) {
         const f = rand();
         const p = polar(
@@ -280,29 +318,56 @@ export function createLights(scene: T.Scene, mobile: boolean, accent: string) {
           tip ? accent : rand() < 0.2 ? "#61b68c" : "#158b71",
           tip ? 0.18 + rand() * 0.32 : 0.12 + rand() * 0.33,
           1,
-          tip ? 0.78 : 0.18 + rand() * 0.27,
+          tip ? 0.7 : 0.18 + rand() * 0.28,
         );
       }
     }
   }
+  // Crystal flecks gather at the tips of scalloped boughs. Same Points draw as the needles.
+  for (let tier = 0; tier < 8; tier++) {
+    const h = (tier + 0.22) / 8.45;
+    const n = Math.round((mobile ? 1210 : 2830) * (1 - h * 0.8));
+    for (let i = 0; i < n; i++) {
+      const a = rand() * tau;
+      const lobe = Math.sin(a * (16 - tier) + tier * 3.7);
+      const spread = rand() ** 2;
+      const r =
+        (7.18 * (1 - h) + 0.25) *
+        (1 + lobe * 0.047 - spread * 0.32 + (rand() - 0.5) * 0.09);
+      const y =
+        17.55 * h -
+        8.54 +
+        spread * 1.35 +
+        (rand() - 0.5) * 0.29 +
+        0.16 * Math.sin(a * 5 + tier) -
+        lobe * 0.12;
+      fir.add(
+        polar(r, a, y),
+        i % 7 === 0 ? "#fff1bd" : i % 3 === 0 ? "#72dfee" : "#c1fffb",
+        0.045 + rand() ** 3 * 0.115,
+        0,
+        (0.34 + rand() * 0.79) * (1 - spread * 0.52),
+      );
+    }
+  }
   for (let k = 0; k < 2; k++) {
-    const steps = k ? 760 : 1560;
+    const steps = k ? 660 : 2450;
     for (let i = 0; i < steps; i++) {
       const h = i / steps;
       const a = h * tau * (k ? 3.25 : 4.25) + (k ? 2.8 : 0.35);
-      const r = 7.6 * (1 - h) + 0.41;
+      const r = (k ? 7.38 : 8.03) * (1 - h) + 0.48 + 0.17 * Math.sin(a * 2);
       const p = polar(r, a, h * 17.6 - 8.62);
-      const bulb = i % (k ? 20 : 17) === 0;
+      const bulb = i % (k ? 26 : 47) === 0;
       fir.add(
         p,
-        k ? "#ffa94c" : "#ffcf75",
-        bulb ? 0.8 : k ? 0.16 : 0.22,
+        k ? "#ffae53" : "#ffe5a1",
+        bulb ? 0.68 : k ? 0.15 : 0.152,
         2,
-        bulb ? 2.28 : 1.2,
+        bulb ? 2.34 : k ? 0.99 : 1.56,
       );
-      if (!k && i % 2 === 0)
+      if (!k && i % 4 === 0)
         fir.add(
-          polar(r + 0.07, a, h * 17.6 - 8.62 - 0.1),
+          polar(r + rand() * 0.38, a, h * 17.6 - 8.62 - rand() * 0.42),
           accent,
           0.16,
           2,
@@ -449,6 +514,7 @@ export function createLights(scene: T.Scene, mobile: boolean, accent: string) {
     light: number,
     flash: number,
     wake: number,
+    gallery: number,
   ) => {
     u.time.value = time;
     u.density.value = density;
@@ -457,8 +523,12 @@ export function createLights(scene: T.Scene, mobile: boolean, accent: string) {
     u.ribbon.value = ribbon;
     u.snow.value = snow;
     u.flash.value = flash;
+    u.gallery.value = gallery;
     const brightness = light * (1 - burst);
-    radiant.material.opacity = 0.42 + 0.085 * Math.sin(time * 1.42);
+    radiant.material.opacity =
+      0.52 +
+      0.08 * Math.sin(time * 1.42) +
+      0.29 * Math.exp(-Math.abs(((time * 0.093 + 0.11) % 1.32) - 1.1) * 24);
     star.scale.setScalar(brightness * (1 + 0.025 * Math.sin(time * 2)));
     star.rotation.y = Math.sin(time * 0.9) * 0.27;
     radiant.scale.setScalar(brightness * (7 + Math.sin(time * 2) * 0.6));

@@ -158,7 +158,7 @@ void main(){
   float rim=1.-smoothstep(.019,.023,edge);
   rim+=.66*(1.-smoothstep(.003,.006,abs(edge-.041)));
   col=mix(col,gold+film*.22*band,clamp(rim,0.,1.));
-  gl_FragColor=vec4(col*light+glow*.09,1.);
+  gl_FragColor=vec4(col*light*1.13+glow*.09,1.);
 }`;
 
 export class HoloCard {

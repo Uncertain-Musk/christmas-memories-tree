@@ -11,15 +11,17 @@
 | 异常与精确摘卡 | tests/browser.py 用合成关键点指向前排照片后捏合，核对选中序号、断跟和释放。拒绝权限、识别模块不可用时可以继续用按钮，音乐开关可操作 |
 | 摄像头 | 在 Edge 中断网打开单文件，自动发起一次摄像头请求。使用预授权的模拟视频设备加载识别器，验证关闭释放、重新开启和再次关闭。另模拟加载过程中断流，验证面板退出并允许重试。没有实测真人动作成功率 |
 | 交互与音效 | 单文件在断网状态下可启动双手识别。自由探索和画廊自动运动，指向时暂停。八音盒由 Web Audio 本地合成。回放覆盖下点优先选择最前卡、翻手、跟手平移、断续比心、慢速椭圆与直线负例。 |
+| 手机与分享 | tests/mobile.py 在 320、360、390 像素宽度检查顶部按钮。在触控模拟下检查首屏无相机和识别资源请求、分享链接参数、复制回退、取消下载、真实模型接收模拟视频帧，以及 Worker 和主线程两条路径的释放。系统分享和剪贴板接口使用测试替身。 |
 | 未覆盖 | 未实测手机硬件、社交软件内嵌浏览器与多人连续手势。60 / 30 FPS 为桌面和手机设计目标，未做持续帧率认证 |
 
 ## 复现
 
-完成 README 的构建后，在一个终端运行 node tools/serve.mjs，在另一个终端执行下列命令。使用本机 Edge 时，给两个浏览器检查命令末尾加 --channel msedge。
+完成 README 的构建后，在一个终端运行 node tools/serve.mjs，在另一个终端执行下列命令。使用本机 Edge 时，给浏览器检查命令末尾加 --channel msedge。
 
 ~~~sh
 npm test
 python tests/browser.py
+python tests/mobile.py
 python skill/scripts/build_tree.py --prepared public/demo --out ../proof
 python skill/scripts/verify.py ../proof --show
 python tests/offline.py ../proof

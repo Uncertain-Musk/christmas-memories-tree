@@ -1,18 +1,109 @@
 // Camera + Google's MediaPipe Gesture Recognizer (open source, runs on-device in the browser).
 // Reports up to two hands per frame and draws the hand skeleton over the mirrored camera feed.
+import workerCode from "./recognition.worker.js?raw";
 let GestureRecognizer;
 
-// Only unpack the offline resources after camera permission, inside this document.
-async function resources(urls) {
-  const embedded = document.getElementById("local-vision");
-  if (!embedded) {
-    const vision = await import(
-      /* @vite-ignore */ new URL("./vision_bundle.mjs", document.baseURI).href
+// A single frame in flight keeps finger positions current even on slower phones.
+async function backgroundRecognizer(data, options, signal) {
+  const url = URL.createObjectURL(
+    new Blob([workerCode], { type: "text/javascript" }),
+  );
+  let worker;
+  try {
+    worker = new Worker(url);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  let rejectPending;
+  const close = () => {
+    worker.terminate();
+    rejectPending?.(new Error("Camera stopped"));
+    signal.removeEventListener("abort", close);
+  };
+  signal.addEventListener("abort", close, { once: true });
+  function send(message, transfer, timeout) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(
+        () => fail(new Error("Gesture worker timeout")),
+        timeout,
+      );
+      const fail = (error) => {
+        clearTimeout(timer);
+        rejectPending = undefined;
+        reject(error);
+      };
+      rejectPending = fail;
+      worker.onerror = (e) => fail(new Error(e.message));
+      worker.onmessage = ({ data }) => {
+        if (data.error) return fail(new Error(data.error));
+        clearTimeout(timer);
+        rejectPending = undefined;
+        resolve(data);
+      };
+      try {
+        worker.postMessage(message, transfer);
+      } catch (e) {
+        message.frame?.close();
+        fail(e);
+      }
+    });
+  }
+  try {
+    await send(
+      { bundle: data.bundle, fileset: data.fileset, options },
+      [],
+      30000,
     );
     return {
+      close,
+      async recognizeForVideo(video, time) {
+        const frame = await createImageBitmap(video);
+        if (signal.aborted) {
+          frame.close();
+          throw new Error("Camera stopped");
+        }
+        return send({ frame, time }, [frame], 6000);
+      },
+    };
+  } catch (error) {
+    close();
+    throw error;
+  }
+}
+
+// Only unpack the offline resources after camera permission, inside this document.
+async function resources(urls, signal, mobile) {
+  const embedded = document.getElementById("local-vision");
+  if (!embedded) {
+    const bundle = new URL("./vision_bundle.mjs", document.baseURI).href;
+    const vision = await import(/* @vite-ignore */ bundle);
+    const fileset = await vision.FilesetResolver.forVisionTasks(
+      new URL("./wasm", document.baseURI).href,
+    );
+    const path = "./models/gesture_recognizer.task";
+    if (!mobile) return { vision, fileset, model: { modelAssetPath: path } };
+    // Use the browser's HTTP cache. Fetch model and the selected SIMD binary concurrently.
+    async function localURL(path, mime) {
+      const response = await fetch(path, { signal });
+      if (!response.ok) throw new Error("Cannot load hand tracking data");
+      const blob = await response.blob();
+      if (signal.aborted)
+        throw new DOMException("Camera stopped", "AbortError");
+      const url = URL.createObjectURL(
+        blob.type === mime ? blob : blob.slice(0, blob.size, mime),
+      );
+      urls.push(url);
+      return url;
+    }
+    const [wasmBinaryPath, modelAssetPath] = await Promise.all([
+      localURL(fileset.wasmBinaryPath, "application/wasm"),
+      localURL(path, "application/octet-stream"),
+    ]);
+    return {
       vision,
-      fileset: await vision.FilesetResolver.forVisionTasks("./wasm"),
-      model: { modelAssetPath: "./models/gesture_recognizer.task" },
+      bundle,
+      fileset: { ...fileset, wasmBinaryPath },
+      model: { modelAssetPath },
     };
   }
   const pack = JSON.parse(embedded.textContent);
@@ -44,6 +135,7 @@ async function resources(urls) {
   };
   return {
     vision,
+    bundle: script,
     fileset,
     model: { modelAssetBuffer: await bytes("models/gesture_recognizer.task") },
   };
@@ -51,11 +143,13 @@ async function resources(urls) {
 const TIPS = new Set([4, 8, 12, 16, 20]);
 
 export async function startHands(video, overlay, onFrame, onFailure, signal) {
+  const mobile = matchMedia("(pointer: coarse)").matches;
   const stream = await navigator.mediaDevices.getUserMedia({
     video: {
       facingMode: "user",
-      width: { ideal: 1280 },
-      height: { ideal: 720 },
+      width: { ideal: mobile ? 640 : 1280 },
+      height: { ideal: mobile ? 480 : 720 },
+      ...(mobile ? { frameRate: { ideal: 24, max: 30 } } : {}),
     },
     audio: false,
   });
@@ -76,8 +170,10 @@ export async function startHands(video, overlay, onFrame, onFailure, signal) {
   }
   track.addEventListener("ended", onFailure, { signal });
   document.getElementById("handState").textContent = "正在加载手势模型…";
+  delete overlay.dataset.engine;
   video.srcObject = stream;
   let recognizer;
+  let inWorker = false;
   let fileset, model;
   const urls = [];
   const release = () =>
@@ -85,7 +181,7 @@ export async function startHands(video, overlay, onFrame, onFailure, signal) {
   signal.addEventListener("abort", release, { once: true });
   try {
     await video.play();
-    const data = await resources(urls);
+    const data = await resources(urls, signal, mobile);
     if (signal.aborted) {
       release();
       return;
@@ -93,16 +189,34 @@ export async function startHands(video, overlay, onFrame, onFailure, signal) {
     GestureRecognizer = data.vision.GestureRecognizer;
     fileset = data.fileset;
     model = data.model;
-    try {
-      recognizer = await GestureRecognizer.createFromOptions(
-        fileset,
-        options("GPU"),
-      );
-    } catch (error) {
-      recognizer = await GestureRecognizer.createFromOptions(
-        fileset,
-        options("CPU"),
-      );
+    document.getElementById("handState").textContent = "正在启动双手识别…";
+    if (
+      mobile &&
+      window.Worker &&
+      window.OffscreenCanvas &&
+      window.createImageBitmap
+    ) {
+      try {
+        recognizer = await backgroundRecognizer(data, options("CPU"), signal);
+        inWorker = true;
+      } catch (error) {
+        if (signal.aborted) return;
+        console.warn("Hand worker unavailable", error);
+      }
+    }
+    if (!recognizer) {
+      try {
+        recognizer = await GestureRecognizer.createFromOptions(
+          fileset,
+          options("GPU"),
+        );
+      } catch (error) {
+        if (signal.aborted) return;
+        recognizer = await GestureRecognizer.createFromOptions(
+          fileset,
+          options("CPU"),
+        );
+      }
     }
   } catch (error) {
     // Do not leave the camera light on when start-up fails.
@@ -145,19 +259,26 @@ export async function startHands(video, overlay, onFrame, onFailure, signal) {
     return;
   }
   signal.addEventListener("abort", close, { once: true });
-  let interval = 42,
+  let busy = false;
+  let interval = mobile ? 67 : 42,
     at = -Infinity;
-  const tick = (time) => {
+  const tick = async (time) => {
     if (signal.aborted) return;
     requestAnimationFrame(tick);
-    if (time - at < interval || document.hidden) return;
+    if (busy || time - at < interval || document.hidden) return;
     at = time;
     const begin = performance.now();
     if (!recognizer || video.readyState < 2 || video.currentTime === lastTime)
       return;
     lastTime = video.currentTime;
     try {
-      const result = recognizer.recognizeForVideo(video, performance.now());
+      busy = true;
+      const result = await recognizer.recognizeForVideo(
+        video,
+        performance.now(),
+      );
+      if (signal.aborted) return;
+      overlay.dataset.engine = inWorker ? "worker" : "main";
       const hands = (result.landmarks || []).map((landmarks, i) => {
         const top = result.gestures?.[i]?.[0];
         return {
@@ -170,10 +291,16 @@ export async function startHands(video, overlay, onFrame, onFailure, signal) {
       drawSkeleton(ctx, overlay, video, hands);
       onFrame(hands);
       interval = Math.min(
-        103,
-        Math.max(40, interval * 0.8 + (performance.now() - begin) * 0.45),
+        mobile ? 125 : 103,
+        Math.max(
+          mobile ? (inWorker ? 60 : 82) : 40,
+          interval * 0.8 +
+            (performance.now() - begin) * (inWorker ? 0.24 : 0.45),
+        ),
       );
     } catch (error) {
+      if (signal.aborted) return;
+      inWorker = false;
       // Some phone GPUs fail at run time, not at creation: rebuild once on the CPU and carry on.
       console.warn("gesture recognizer error", error);
       if (fellBack) return onFailure();
@@ -187,6 +314,8 @@ export async function startHands(video, overlay, onFrame, onFailure, signal) {
           else recognizer = r;
         })
         .catch(onFailure);
+    } finally {
+      busy = false;
     }
   };
   requestAnimationFrame(tick);

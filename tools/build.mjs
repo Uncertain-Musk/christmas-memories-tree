@@ -51,4 +51,18 @@ for (const path of [
 await rm("dist", { recursive: true, force: true });
 await cp(runtime, "dist", { recursive: true });
 await cp("public/demo", "dist", { recursive: true });
+// The preview belongs only to the public demo, never to a personalized gift.
+await cp("docs/tree.jpg", "dist/preview.jpg");
+await writeFile(
+  "dist/index.html",
+  html.replace(
+    "</head>",
+    `<meta property="og:title" content="圣诞拾光树 · Christmas Memories Tree">
+<meta property="og:description" content="在飘雪的小镇里，亲手点亮一棵藏着回忆的树。">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://uncertain-musk.github.io/starlit-christmas-tree/preview.jpg?v=13">
+<meta name="twitter:card" content="summary_large_image">
+</head>`,
+  ),
+);
 console.log("Published local build to dist/ and Skill runtime.");

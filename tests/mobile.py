@@ -1,0 +1,77 @@
+"""Verify mobile startup, sharing and actual inference on a simulated camera."""
+import argparse
+from urllib.parse import urlsplit, parse_qs
+from playwright.sync_api import sync_playwright
+
+cli = argparse.ArgumentParser()
+cli.add_argument("--url", default="http://127.0.0.1:4173/")
+cli.add_argument("--channel")
+args = cli.parse_args()
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(channel=args.channel, args=[
+        "--use-fake-device-for-media-stream", "--disable-gpu", "--enable-unsafe-swiftshader"
+    ])
+    page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True,
+                            is_mobile=True, permissions=["camera"])
+    requests, errors = [], []
+    page.on("request", lambda req: requests.append(req.url))
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.add_init_script("""
+      Object.defineProperty(navigator,"share",{configurable:true,value: async data=>window.shared=data})
+      Object.defineProperty(navigator,"clipboard",{value:{writeText:async text=>window.copied=text}})
+      window.calls=0
+      const get=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+      navigator.mediaDevices.getUserMedia=options=>{window.calls++;return get(options)}
+    """)
+    page.goto(args.url+"?debug&test=private")
+    page.wait_for_function("window.__starlit?.positions().length===8")
+    for width in [320,360,390]:
+        page.set_viewport_size({"width":width,"height":844})
+        page.wait_for_timeout(360)
+        assert page.evaluate("""()=>{
+          const a=document.querySelector('.wordmark').getBoundingClientRect()
+          const b=document.querySelector('.controls').getBoundingClientRect()
+          return a.right<=b.left+.1 && b.right<=innerWidth
+        }"""), width
+    assert page.evaluate("handPanel.hidden && !window.calls")
+    assert not any(k in url for url in requests for k in ["/wasm/", "/models/", "vision_bundle"])
+    print("Touch entry and header OK, zero camera/model requests before tap", flush=True)
+    page.locator("#share").tap()
+    target=urlsplit(page.evaluate("shared.url"))
+    assert target.netloc == urlsplit(args.url).netloc and target.path==urlsplit(args.url).path
+    assert parse_qs(target.query)=={"camera":["off"]}
+    page.evaluate("Object.defineProperty(navigator,'share',{value:undefined})")
+    page.locator("#show").tap()
+    page.locator("#share").tap()
+    page.wait_for_function("!!window.copied")
+    assert parse_qs(urlsplit(page.evaluate("copied")).query)=={"camera":["off"],"demo":["1"]}
+    page.locator("#stop").tap()
+    print("Sharing and copy fallback OK", flush=True)
+    # Stop while the model fetch is still pending, then restart.
+    page.evaluate("""()=>{
+      const original=window.fetch
+      window.fetch=(path,init)=>{
+        if(!String(path).includes('gesture_recognizer.task')) return original(path,init)
+        window.fetch=original
+        window.pending=true
+        return new Promise((resolve,reject)=>init.signal.addEventListener('abort',()=>{
+          window.cancelled=true
+          reject(new DOMException('Stopped','AbortError'))
+        },{once:true}))
+      }
+    }""")
+    page.locator("#camera").tap()
+    page.wait_for_function("window.pending",timeout=30000)
+    page.locator("#camera").tap()
+    assert page.evaluate("window.cancelled && handPanel.hidden && !video.srcObject")
+    for engine in ["worker","main"]:
+        if engine=="main":
+            page.evaluate("window.Worker=undefined")
+        page.locator("#camera").tap()
+        page.wait_for_function("skeleton.dataset.engine && video.srcObject?.active",timeout=65000)
+        assert page.evaluate("skeleton.dataset.engine")==engine
+        page.locator("#camera").tap()
+        assert page.evaluate("handPanel.hidden && !video.srcObject")
+        print(engine,"inference and shutdown OK",flush=True)
+    assert not errors,errors
+    browser.close()

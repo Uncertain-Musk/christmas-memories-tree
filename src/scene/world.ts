@@ -235,6 +235,7 @@ export function createWorld(
       l.star,
       l.flash,
       l.wake,
+      orbitGlow,
     );
     flight = approach(flight, s.inspecting ? 1 : 0, 5.5, dt);
     yaw = approach(yaw, s.yaw + (s.back ? Math.PI : 0), 13, dt);

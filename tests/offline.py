@@ -24,6 +24,7 @@ with sync_playwright() as pw:
     """)
     page.goto((args.folder / "圣诞拾光树.html").resolve().as_uri() + "?debug")
     page.wait_for_function("/入镜|已识别/.test(handState.textContent)", timeout=48000)
+    assert page.locator("#share").is_hidden()
     print(page.evaluate("[window.requests,video.srcObject?.active,handState.textContent]"))
     assert page.evaluate("window.requests===1 && video.srcObject.active")
     page.locator("#camera").click()

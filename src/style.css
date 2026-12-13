@@ -462,7 +462,7 @@ select {
     width: 84vw;
   }
 }
-@media (max-width: 410px) {
+@media (max-width: 520px) {
   #full {
     display: none;
   }
@@ -488,6 +488,15 @@ select {
     padding: 0 7px;
   }
 }
+@media (max-width: 345px) {
+  .controls button {
+    min-width: 27px;
+  }
+  h1 {
+    font-size: 17px;
+    letter-spacing: 0.08em;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
@@ -499,13 +508,14 @@ select {
   background:
     linear-gradient(
       180deg,
-      #030a16a3 0%,
+      #01061561 0%,
       #030d211c 23%,
       #07112600 55%,
-      #04162650 79%,
-      #031126c7
+      #04132618 79%,
+      #01071899
     ),
     url("data:image/webp;base64,@@VILLAGE@@") center / 100% 100%;
+  filter: contrast(1.14) saturate(1.16) brightness(1.19);
   transition:
     filter 0.66s,
     opacity 0.66s;
@@ -513,7 +523,7 @@ select {
 @media (max-aspect-ratio: 4/5) {
   #winter {
     background-image:
-      linear-gradient(#0611249c 1%, #04142712 24%, #03142a22 72%, #020817bd),
+      linear-gradient(#02091a60 1%, #03112600 24%, #01102006 72%, #02081799),
       url("data:image/webp;base64,@@PORTRAIT@@");
   }
 }
@@ -556,6 +566,13 @@ body.scatter #winter {
   }
 }
 @media (max-width: 365px) {
+  header {
+    left: 9px;
+    right: 9px;
+  }
+  #camera {
+    padding: 0 4px;
+  }
   .wordmark em {
     display: none;
   }

@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const CONFIG = {
-  particles: { treeHeight: 18, treeRadius: 6.5, count: 1650, dustCount: 1300 },
+  particles: { treeHeight: 18, treeRadius: 6.5, count: 1190, dustCount: 1060 },
   colors: { champagneGold: 0xffd487, deepGreen: 0x073c30, accentRed: 0x99162e },
 };
 export const mainGroup = new THREE.Group();
@@ -71,7 +71,7 @@ export class Particle {
     this.randomizeScatterPosition(this.isDust ? 12 : 9, this.isDust ? 19 : 12);
 
     const h = CONFIG.particles.treeHeight;
-    let t = Math.pow(Math.random(), 1.18);
+    const t = 0.024 + 0.948 * Math.pow(Math.random(), 1.12);
     const y = t * h - h / 2;
 
     const rMax = Math.max(CONFIG.particles.treeRadius * (1.0 - t), 0.5);
@@ -171,7 +171,7 @@ export function createTree() {
 
     for (let i = 0; i < total; i++) {
       const holder = new THREE.Object3D();
-      holder.scale.setScalar(0.14 + Math.random() ** 1.65 * 0.39);
+      holder.scale.setScalar(0.13 + Math.random() ** 1.75 * 0.37);
       holder.rotation.set(
         Math.random() * 6,
         Math.random() * 6,
@@ -259,8 +259,8 @@ function setupLights(scene) {
 
 export function createOrnaments(scene, renderer, mobile, accent) {
   if (mobile) {
-    CONFIG.particles.count = 1050;
-    CONFIG.particles.dustCount = 690;
+    CONFIG.particles.count = 720;
+    CONFIG.particles.dustCount = 460;
   }
   CONFIG.colors.champagneGold = new THREE.Color(accent).getHex();
   setupEnvironment(scene, renderer);
