@@ -2,7 +2,7 @@
 
 把一年的照片藏进一棵会发光的树。点一张照片，它会飞到眼前。向右慢慢倾斜，光谱扫过画面，再轻点一下，读背面的祝福。
 
-**[打开交互作品](https://uncertain-musk.github.io/starlit-christmas-tree/)　·　[观看 30 秒演示](https://uncertain-musk.github.io/starlit-christmas-tree/?demo=1)　·　[下载作品与制作 Skill](https://github.com/Uncertain-Musk/starlit-christmas-tree/releases/latest)**
+**[打开交互作品](https://uncertain-musk.github.io/christmas-memories-tree/)　·　[观看 30 秒演示](https://uncertain-musk.github.io/christmas-memories-tree/?demo=1)　·　[下载作品与制作 Skill](https://github.com/Uncertain-Musk/christmas-memories-tree/releases/latest)**
 
 ![圣诞拾光树首屏](docs/tree.jpg)
 
@@ -37,7 +37,7 @@
 
 ## 送给一个人
 
-**分享网页**　[发给朋友的链接](https://uncertain-musk.github.io/starlit-christmas-tree/?camera=off)可直接打开。在线版右上角分享键会调起系统分享，不支持时复制地址或显示可复制的链接。演示中分享会保留自动演出。收件人可自行选择是否开启相机。分享的是已部署的网页，私人单文件请直接发送给对方。
+**分享网页**　[发给朋友的链接](https://uncertain-musk.github.io/christmas-memories-tree/?camera=off)可直接打开。在线版右上角分享键会调起系统分享，不支持时复制地址或显示可复制的链接。演示中分享会保留自动演出。收件人可自行选择是否开启相机。分享的是已部署的网页，私人单文件请直接发送给对方。
 
 **直接发送**　下载单文件 HTML，用支持 WebGL 2 的现代浏览器直接打开。照片、字体、八音盒、识别模型与 WASM 均已嵌入。桌面 Edge 已验证断网摄像头，受限预览器请改用外部浏览器或在线版。
 
