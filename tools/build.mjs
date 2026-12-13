@@ -19,12 +19,7 @@ const font = await readFile(
   "base64",
 );
 const css = (await readFile("src/style.css", "utf8"))
-  .replace("@@FONT@@", font)
-  .replace("@@VILLAGE@@", await readFile("src/scene/village.webp", "base64"))
-  .replace(
-    "@@PORTRAIT@@",
-    await readFile("src/scene/village-portrait.webp", "base64"),
-  );
+  .replace("@@FONT@@", font);
 const notes = await Promise.all(
   (await readdir("licenses"))
     .sort()
@@ -58,9 +53,9 @@ await writeFile(
   html.replace(
     "</head>",
     `<meta property="og:title" content="圣诞拾光树 · Christmas Memories Tree">
-<meta property="og:description" content="在飘雪的小镇里，亲手点亮一棵藏着回忆的树。">
+<meta property="og:description" content="在流动的星云下，亲手点亮一棵藏着回忆的树。">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://uncertain-musk.github.io/christmas-memories-tree/preview.jpg?v=15">
+<meta property="og:image" content="https://uncertain-musk.github.io/christmas-memories-tree/preview.jpg?v=16">
 <meta name="twitter:card" content="summary_large_image">
 </head>`,
   ),

@@ -42,7 +42,6 @@ float haze(vec2 p){
 void main(){
   float t=age*pace;
   vec2 p=xy;
-  float rim=pow(level,5.);
   vec2 drift=vec2(.105*t,.22*sin(t*.52));
   float cloud=haze(p*3.4+drift)-.5;
   // A curved band of denser dust winds through the two lobes.
@@ -52,15 +51,23 @@ void main(){
   float veil=exp(-abs(lane)*3.4);
   float stars=exp(-abs(lane+.065)*13.);
   float f=.5+.47*sin(p.x*3.2+p.y*1.8+cloud*4.-t*.37);
-  vec3 color=mix(vec3(.034,.097,.237),vec3(.164,.133,.336),f);
-  color+=mix(vec3(.068,.465,.62),vec3(.45,.26,.55),f)*max(0.,.29+cloud+dust*.47+.22*beat);
-  color+=mix(vec3(.32,.73,.92),vec3(.94,.61,.58),f)*veil*(.48+dust+.18*beat);
-  color+=vec3(1.,.76,.53)*stars*max(.0,.37+dust*1.5);
-  color+=vec3(.19,.33,.49)*rim*(.64+cloud);
+  // Oxblood shadows and pomegranate light. Let light disappear into the dust
+  // instead of outlining the silhouette with a luminous stroke.
+  vec3 color=mix(vec3(.18,.025,.075),vec3(.32,.044,.104),f);
+  color+=vec3(.44,.065,.102)*max(0.,.34+cloud+dust*.57+.17*beat);
+  color+=vec3(.286,.108,.086)*veil*(.66+dust+.18*beat);
+  color+=vec3(.77,.52,.36)*stars*max(.0,.41+dust*1.38);
+  color+=vec3(.18,.068,.034)*exp(-abs(lane-.29+cloud*.44)*7.);
+  float silk=exp(-abs(level-.78-.15*cloud)*9.);
+  color+=vec3(.235,.068,.055)*silk*(.66+cloud+.22*sin(t+4.*p.x));
+  color+=vec3(.072,.012,.017)*smoothstep(.27,.73,p.y);
+  color.r=.907*tanh(color.r*1.34);
   float wave=fract((age-1.34)/2.24);
-  color+=vec3(.10,.16,.18)*exp(-abs(level-wave*2.6)*9.)*step(1.34,age);
+  color+=vec3(.15,.038,.018)*exp(-abs(level-wave*2.6)*7.)*step(1.34,age);
   float show=smoothstep(.02,.36,age+.08-p.y*.46-.32);
-  gl_FragColor=vec4(color,show*.985);
+  float edge=level+(.11*dust+.13*cloud)*smoothstep(.53,.87,level);
+  float opacity=(1.-smoothstep(.75,1.02,edge))*(1.-smoothstep(.94,1.,level));
+  gl_FragColor=vec4(color,show*opacity);
 }`;
 const vertex = `
 uniform float age, beat, pace, density, narrow, turn, count;
@@ -89,49 +96,49 @@ void main(){
   float size=.15;
   vec3 p=position;
   p.xy*=1.+beat*.032;
-  vec3 ice=vec3(.33,.76,1.);
-  vec3 pearl=vec3(.90,.69,.99);
-  vec3 champagne=vec3(1.,.88,.63);
+  vec3 garnet=vec3(.69,.105,.173);
+  vec3 pearl=vec3(.89,.42,.321);
+  vec3 champagne=vec3(1.,.87,.74);
   float gradient=.5+.5*cos(t*18.85-time*1.3+strand*1.2);
-  tint=mix(ice,pearl,gradient);
+  tint=mix(garnet,pearl,gradient);
   heart=0.;
   shine=0.;
   if(kind<.5){
-    // Dense threads twist in depth, their tips flare when the two halves meet.
-    float spread=strand<.5?.021:.095+.1*gradient;
-    p.xy+=normal2*radius*(sin(spin)*spread+noise.y*.093);
+    // The leading pair dissolves into a diffuse ember cloud after arrival.
+    float spread=.14+.43*gradient;
+    p.xy+=normal2*radius*(sin(spin)*spread+noise.y*(.79-.66*head))*(1.-.84*head);
     p.z+=radius*cos(spin)*spread;
-    size=(.113+.07*seed+.16*echo+.52*head+.44*glint*step(.96,seed))*radius;
-    tint=mix(tint,champagne,clamp(head+echo*.47+glint*.34,0.,1.));
-    shinePower=(.13+.44*glint+echo*.43+head*2.)*(strand<.5?1.35:.76);
+    size=(.105+.07*seed+.10*echo+.42*head+.26*glint*step(.96,seed))*radius;
+    tint=mix(tint,champagne,clamp(head+echo*.23+glint*.19,0.,1.));
+    shinePower=.057+.29*glint+echo*.19+head*1.42;
     shine=glint+head;
   }else if(kind<1.5){
-    // A cloud of off-axis motes, with the edge of the heart kept in focus.
+    // Sparse stars and diffuse crimson light spill outside the silhouette.
     p.xy+=normal2*radius*(noise.y*(.41+2.9*seed*seed)+.28*cos(spin));
     p.z+=noise.z*1.3;
     p.y+=.18*sin(seed*31.+time);
     size=(.087+.22*seed+.29*glint)*radius;
-    shinePower=.18+.75*glint+.51*echo;
+    shinePower=.14+.69*glint+.38*echo;
     shine=glint;
     if(seed<.068){
       size=(2.5+1.2*gradient)*radius;
-      shinePower=.026+.035*beat+.05*echo;
+      shinePower=.012+.017*beat+.027*echo;
     }
   }else if(kind<2.5){
     // A second contour expands towards the photos with each pulse.
     float spread=1.-pow(1.-cycle,2.);
     p.xy*=1.+spread*(.23+.16*seed);
-    p.xy+=normal2*noise.y*.11;
-    shinePower=step(1.34,age)*(1.-cycle)*(.31+.48*glint);
+    p.xy+=normal2*noise.y*.68;
+    shinePower=step(1.34,age)*(1.-cycle)*(.17+.38*glint);
     size=(.17+.18*glint)*radius;
   }else if(kind<3.5){
     float life=fract(time*.23+seed);
     p.y+=life*(4.+4.*abs(noise.z));
     p.x+=side*life*(1.65+3.2*abs(noise.y))+.43*sin(time*1.8+seed*31.);
     p.z+=life*1.9;
-    size=(.19+.41*abs(noise.z))*radius;
+    size=(.16+.28*abs(noise.z))*radius;
     heart=1.;
-    tint=mix(ice,champagne,gradient);
+    tint=mix(pearl,champagne,gradient);
     shinePower=smoothstep(.0,.15,life)*(1.-smoothstep(.38,1.,life))*(.6+glint);
   }
   else if(kind<4.5){
@@ -141,9 +148,9 @@ void main(){
     p.z+=sqrt(1.-seed)*(1.42+.75*noise.z);
     p.xy+=vec2(sin(time*1.07+noise.y*14.),cos(time*.82+noise.z*18.))*.19*(1.-seed);
     float band=exp(-abs(f-cycle*2.6)*9.)*step(1.34,age);
-    tint=mix(ice,champagne,.34+.45*glint+.20*band);
+    tint=mix(garnet,champagne,.32+.56*glint+.10*band);
     size=(.07+.058*abs(noise.z)+.087*glint+.079*band)*radius;
-    shinePower=(.085+.076*seed+.62*glint+band*.21)*mix(.71,1.,narrow);
+    shinePower=(.12+.046*seed+.73*glint+band*.18)*mix(.81,1.,narrow)*(1.-.76*smoothstep(.72,1.,f));
     if(noise.y>.979){
       size+=glint*.69;
       shine=glint;
@@ -155,10 +162,10 @@ void main(){
     float lag=fract((turn-t)*count+.5);
     float wake=1.-smoothstep(.04,.84,lag);
     p.xy*=(1.+beat*.019)/(1.+beat*.032);
-    p.xy+=normal2*radius*(noise.y*(.07+.34*lag)+.048*sin(spin*2.));
+    p.xy+=normal2*radius*(noise.y*(.16+.56*lag)+.08*sin(spin*2.));
     size=(.073+.14*seed+.16*glint)*radius;
     tint=mix(vec3(1.,.55,.23),champagne,glint);
-    shinePower=(.18+glint+.62*wake)*(.16+.84*wake);
+    shinePower=(.12+glint+.50*wake)*(.04+.82*wake);
     shine=glint;
     visible=smoothstep(.42,1.55,age);
   }

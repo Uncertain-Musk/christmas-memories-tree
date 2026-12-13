@@ -118,7 +118,8 @@ async function run() {
       },
     });
   if (params.has("demo")) s.setMode("show", now());
-  if (params.get("heart") === "1" && !params.has("demo")) s.showLayout("heart");
+  else if (params.get("heart") === "1") s.showLayout("heart");
+  else if (params.get("gallery") === "1") s.showLayout("gallery");
   let previewWish = params.get("wish") === "1" && !params.has("demo");
   function click(id: string, fn: () => void) {
     el(id).onclick = () => {
@@ -132,7 +133,7 @@ async function run() {
       const link = new URL(location.pathname, location.origin);
       link.searchParams.set("camera", "off");
       if (s.mode === "show") link.searchParams.set("demo", "1");
-      else if (s.layout === "heart") link.searchParams.set("heart", "1");
+      else if (s.layout !== "tree") link.searchParams.set(s.layout, "1");
       const url = link.href;
       if (navigator.share) {
         try {
@@ -454,8 +455,6 @@ async function run() {
     ].join("/");
     if (key === current) return;
     key = current;
-    document.body.classList.toggle("inspect", view);
-    document.body.classList.toggle("scatter", s.layout !== "tree");
     if (s.layout === "heart" && !document.body.classList.contains("blessing"))
       music.blessing();
     document.body.classList.toggle("blessing", s.layout === "heart");

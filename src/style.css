@@ -279,24 +279,6 @@ nav button,
     filter: blur(0);
   }
 }
-body.blessing #winter {
-  opacity: 0.21;
-}
-main::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 34% 39% at 43% 39%, #3a75ae47, transparent),
-    radial-gradient(ellipse 29% 36% at 63% 39%, #6d53a535, transparent),
-    linear-gradient(#040818, #060e21aa, #030413);
-  opacity: 0;
-  transition: opacity 0.72s;
-}
-body.blessing main::before {
-  opacity: 1;
-}
 @media (prefers-reduced-motion: reduce) {
   #message:not([hidden]) span,
   #message:not([hidden]) p {
@@ -549,60 +531,6 @@ select {
   * {
     transition: none !important;
   }
-}
-#winter {
-  position: absolute;
-  inset: -1px;
-  background:
-    linear-gradient(
-      180deg,
-      #01061561 0%,
-      #030d211c 23%,
-      #07112600 55%,
-      #04132618 79%,
-      #01071899
-    ),
-    url("data:image/webp;base64,@@VILLAGE@@") center / 100% 100%;
-  filter: contrast(1.09) saturate(0.93) brightness(0.79);
-  transition:
-    filter 0.66s,
-    opacity 0.66s;
-}
-@media (max-aspect-ratio: 4/5) {
-  #winter {
-    background-image:
-      linear-gradient(#02091a60 1%, #03112600 24%, #01102006 72%, #02081799),
-      url("data:image/webp;base64,@@PORTRAIT@@");
-  }
-}
-#winter::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(
-      ellipse 42% 63% at 50% 47%,
-      #04091c33,
-      #01051b52 63%,
-      #00030d85 110%
-    ),
-    linear-gradient(0deg, #0107166b, transparent 25%);
-}
-@media (max-aspect-ratio: 4/5) {
-  #winter::after {
-    background: radial-gradient(
-      ellipse 72% 54% at 50% 48%,
-      transparent,
-      #01061988
-    );
-  }
-}
-body.inspect #winter {
-  filter: blur(13px);
-  opacity: 0.32;
-}
-body.scatter #winter {
-  opacity: 0.38;
 }
 #world {
   position: relative;

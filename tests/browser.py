@@ -13,7 +13,10 @@ with sync_playwright() as p:
     page = context.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(args.url + "?debug&camera=off")
+    page.goto(args.url + "?debug&camera=off&gallery=1")
+    page.wait_for_function("window.__starlit?.state.layout==='gallery'")
+    assert page.evaluate("handPanel.hidden")
+    page.locator("#free").click()
     page.wait_for_function("window.__starlit?.positions().length===8")
     page.wait_for_timeout(900)
     # Replay a snap while browsing, then verify gesture routing in both orientations.

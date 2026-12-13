@@ -41,7 +41,7 @@ export function gallery(
 // that ratio on every screen. Ease the two cusps on the wider photo track.
 function heartPath(orbit: boolean) {
   const path = new T.Path();
-  const notch = orbit ? 0.658 : 0.436;
+  const notch = orbit ? 0.658 : 0.387;
   const handle = orbit ? 0.102 : 0.018;
   const toe = orbit ? 0.149 : 0.022;
   path.moveTo(0, notch);
@@ -57,7 +57,7 @@ function heartPath(orbit: boolean) {
 const contour = heartPath(false),
   orbit = heartPath(true);
 export function heartRadius(portrait: boolean) {
-  return portrait ? 4.9 : 5.69;
+  return portrait ? 6.29 : 7.31;
 }
 export function heartLine(portrait: boolean) {
   return contour.map((p) => p.clone().multiplyScalar(heartRadius(portrait)));
@@ -71,7 +71,7 @@ export function heartSlot(target: T.Vector3, phase: number, portrait: boolean) {
     a = orbit[i],
     b = orbit[i + 1],
     f = u - i;
-  const r = heartRadius(portrait) * 1.284;
+  const r = heartRadius(portrait);
   return target.set(
     (a.x + (b.x - a.x) * f) * r,
     (a.y + (b.y - a.y) * f) * r,

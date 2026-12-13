@@ -4,7 +4,7 @@
 
 **[打开交互作品](https://uncertain-musk.github.io/christmas-memories-tree/)　·　[观看 30 秒演示](https://uncertain-musk.github.io/christmas-memories-tree/?demo=1)　·　[下载作品与制作 Skill](https://github.com/Uncertain-Musk/christmas-memories-tree/releases/latest)**
 
-[打开比心祝福](https://uncertain-musk.github.io/christmas-memories-tree/?heart=1&camera=off)　·　[看星愿花火](https://uncertain-musk.github.io/christmas-memories-tree/?wish=1&camera=off)
+[进入星云画廊](https://uncertain-musk.github.io/christmas-memories-tree/?gallery=1&camera=off)　·　[打开比心祝福](https://uncertain-musk.github.io/christmas-memories-tree/?heart=1&camera=off)　·　[看星愿花火](https://uncertain-musk.github.io/christmas-memories-tree/?wish=1&camera=off)
 
 ![圣诞拾光树首屏](docs/tree.jpg)
 
@@ -37,11 +37,17 @@
 
 自由探索会轮换当前可用的操作提示。拖动树或画廊时，前排照片与手指同向，松手后才会滑行。使用相机时，横移手掌转动场景，张掌停稳后进入画廊。比心时两只手的拇指相对，食指或中指也相对。拇指都朝上或都朝下均可，指尖允许留一点空隙。点亮时用一只手的食指画圈，取景框显示进度，顺逆方向都可以。画廊中食指轻轻往下点，直接摘取最靠前的一张，若想挑其他照片，可以指向后捏合。赏卡时手掌侧转，卡片会倾斜，继续翻到手背可看到祝福。
 
+## 星云画廊
+
+张掌或点击右侧轨道键，树上的星光在夜空里散开，照片绕着水晶星旋转。两条星云旋臂从中央伸出画面，竖屏下会随屏幕比例调整倾角。拖动画廊选照片，也可以点右上角分享，让朋友直接进入画廊。
+
+![星云画廊](docs/gallery.jpg)
+
 ## 星愿花火与比心祝福
 
 在自由探索中用拇指轻触中指再快速分开，或双击空白处、按 S。六束星光沿弧线飞出，照片依次亮起，约 5 秒后可以再次触发。赏卡时响指翻面，搭建时响指点亮树顶。
 
-点爱心键或双手比心，两束光从心尖升起，在顶部交汇。冰蓝与淡紫星云填满心形，随心跳荡开光波。闪卡拖着金色星尘沿心形外沿顺时针环游，约 26 秒一圈。自由探索时，用鼠标或食指指向照片，卡片会减速停下，方便点击或捏合摘取。移开或放回后继续转动。系统开启减少动态效果时，环游会放慢。
+点爱心键或双手比心，两束光从心尖升起，在顶部交汇。深酒红与石榴红星云填满心形，随心跳荡开光波。边缘的细碎星尘逐渐融入夜空。闪卡拖着金色星尘沿心形外沿顺时针环游，约 26 秒一圈。自由探索时，用鼠标或食指指向照片，卡片会减速停下，方便点击或捏合摘取。移开或放回后继续转动。系统开启减少动态效果时，环游会放慢。
 
 祝福在心形下方浮现。自由探索时心形保持到切换场景或握拳，亲手点亮的最后一步停留约 8 秒。心形页面点分享，好友会直接看到祝福动画。开启音乐时，响指和比心都配有独立的八音盒短句。
 
@@ -49,7 +55,7 @@
 
 ## 送给一个人
 
-**分享网页**　[发给朋友的链接](https://uncertain-musk.github.io/christmas-memories-tree/?camera=off)可直接打开。在线版右上角分享键会调起系统分享，不支持时复制地址或显示可复制的链接。演示中分享会保留自动演出。心形模式的分享链接会带上 heart=1。收件人可自行选择是否开启相机。分享的是已部署的网页，私人单文件请直接发送给对方。
+**分享网页**　[发给朋友的链接](https://uncertain-musk.github.io/christmas-memories-tree/?camera=off)可直接打开。在线版右上角分享键会调起系统分享，不支持时复制地址或显示可复制的链接。演示中分享会保留自动演出。画廊和心形的分享链接分别带上 gallery=1 和 heart=1。收件人可自行选择是否开启相机。分享的是已部署的网页，私人单文件请直接发送给对方。
 
 **直接发送**　下载单文件 HTML，用支持 WebGL 2 的现代浏览器直接打开。照片、字体、八音盒、识别模型与 WASM 均已嵌入。桌面 Edge 已验证断网摄像头，受限预览器请改用外部浏览器或在线版。
 
@@ -88,7 +94,7 @@ python tools/pack_skill.py ../downloads
 
 ## 模块与验证
 
-- src/scene/heart.ts 渲染实心星云与金色拖尾，和照片共用 src/cards/layout.ts 的等弧长轨迹，stardust.ts 负责流星轨道和星愿花火。src/scene 负责冰晶枝梢、沿螺旋上行的暖金光点与冰蓝余光、实例化金属装饰、画廊星尘、雪、倒影与动态分辨率。src/cards 负责画廊、空间定位、卡背和多层 GLSL，近景只保留当前卡的完整纹理。
+- src/scene/firmament.ts 用一张程序生成的噪声纹理和实时着色器绘制三种场景的夜空。画廊中，星粒与云气共用螺旋轨迹。src/scene/heart.ts 渲染实心星云与金色拖尾，和照片共用 src/cards/layout.ts 的等弧长轨迹，stardust.ts 负责流星轨道和星愿花火。src/scene 负责冰晶枝梢、沿螺旋上行的暖金光点与冰蓝余光、实例化金属装饰、画廊星尘、雪、倒影与动态分辨率。src/cards 负责画廊、空间定位、卡背和多层 GLSL，近景只保留当前卡的完整纹理。
 - src/gestures 将双手关键点、模板与轨迹转为事件。触控设备优先使用 Web Worker，每次只处理一帧，后台能力不可用时回退到主线程并降低识别频率。src/interaction 与 src/main.ts 管理模式、射线选卡和触控。src/cinematic 编排演示和 Web Audio。
 - tools/build.mjs 同步网页和 Skill。公开部署包含 public/demo、分享预览图、模型和所需运行时。GitHub Actions 执行构建、单元测试、打包和 Pages 部署。
 - 运行 npm test 前先构建。端到端测试见[验收记录](docs/verification.md)。打开 ?debug 可查看状态并回放手部关键点。

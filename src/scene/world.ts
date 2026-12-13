@@ -1,5 +1,6 @@
 import * as T from "three";
 import { createOrnaments, mainGroup, updateOrnaments } from "./ornaments.js";
+import { createFirmament } from "./firmament";
 import { createHeart, heartPose } from "./heart";
 import { stardust } from "./stardust";
 import { createLights, createOrrery } from "./lights";
@@ -36,6 +37,7 @@ export function createWorld(
     blessing = 0;
   display.environment = closeUp.environment = scene.environment;
   closeUp.add(new T.AmbientLight(0xfff2dd, 1.45));
+  const sky = createFirmament(scene, mobile);
   const heartDust = createHeart(scene, mobile);
   const ray = new T.Raycaster();
   let cards: HoloCard[] = [];
@@ -84,7 +86,6 @@ export function createWorld(
         }
         c/=13.;
         gl_FragColor=vec4(c.rgb*(1.-.45*strength),max(c.a,.48*strength));
-        #include <colorspace_fragment>
       }`,
     depthTest: false,
     depthWrite: false,
@@ -226,7 +227,20 @@ export function createWorld(
     camera.zoom = s.layout === "heart" ? 1 : s.treeZoom;
     camera.updateProjectionMatrix();
     blessing = approach(blessing, heart ? 1 : 0, 5, dt);
-    updateOrnaments(dt, burst, l.growth, now, 1 - 0.81 * blessing);
+    sky(
+      Math.min(elapsed, 0.15) * (reduced.matches ? 0.18 : 1),
+      ratio,
+      pixelScale,
+      orbitGlow,
+      blessing,
+    );
+    updateOrnaments(
+      dt,
+      burst,
+      l.growth,
+      now,
+      1 - 0.88 * blessing - 0.83 * orbitGlow,
+    );
     const density = (canvas.height / (halfHeight * 2)) * 36 * s.treeZoom;
     if (heart) {
       // Brake at a pointed photo so that it stays within reach during a pinch.

@@ -60,6 +60,9 @@ with sync_playwright() as pw:
     target=urlsplit(page.evaluate("shared.url"))
     assert target.netloc == urlsplit(args.url).netloc and target.path==urlsplit(args.url).path
     assert parse_qs(target.query)=={"camera":["off"]}
+    page.locator("#gallery").tap()
+    page.locator("#share").tap()
+    assert parse_qs(urlsplit(page.evaluate("shared.url")).query)=={"camera":["off"],"gallery":["1"]}
     page.locator("#heart").tap()
     page.locator("#share").tap()
     assert parse_qs(urlsplit(page.evaluate("shared.url")).query)=={"camera":["off"],"heart":["1"]}
