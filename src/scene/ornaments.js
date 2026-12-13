@@ -100,7 +100,13 @@ export class Particle {
       ? burst * (0.8 + 0.4 * Math.sin(time * 4 + this.mesh.id))
       : reveal * (1 - burst * 0.68);
     this.mesh.position.copy(this.posTree).lerp(this.posScatter, burst);
-    if (reveal < 1 && !this.isDust) this.mesh.position.y -= (1 - reveal) * 2;
+    if (growth < 1.15 && !this.isDust) {
+      this.mesh.position.y -= (1 - reveal) * 2;
+      const taper =
+        0.12 + 0.88 * THREE.MathUtils.smoothstep(growth - stage, 0, 0.31);
+      this.mesh.position.x *= taper;
+      this.mesh.position.z *= taper;
+    }
     this.mesh.rotation.x += dt * this.spinSpeed.x * burst;
     this.mesh.rotation.y += dt * (0.24 + this.spinSpeed.y * burst);
     this.mesh.scale.setScalar(this.baseScale * size * emphasis);

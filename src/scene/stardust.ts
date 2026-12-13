@@ -3,7 +3,7 @@ import * as T from "three";
 // An orbital stream and a short wish sequence. The CPU supplies only the clock
 // and layout. Each trail is a set of samples along one trajectory, not a blur.
 const vertex = `
-uniform float clock, age, narrow, gallery, visibility, density, festive;
+uniform float clock, age, narrow, gallery, visibility, density, festive, spin, opening, awakened;
 attribute vec3 path;
 varying vec3 tint;
 varying float shine;
@@ -20,7 +20,9 @@ void main() {
   shine=0.;
   if(festive<.5){
     // Three strands, interlaced at the foot of the tree, lift to the gallery.
-    float a=position.x*turn+clock*(.17+path.x*.042);
+    // Wrap angular differences before blending, even after a long session.
+    float baseAngle=clock*(.17+path.x*.042);
+    float a=position.x*turn+baseAngle+gallery*(mod(spin-baseAngle+3.141593,turn)-3.141593);
     float braid=sin(3.*a+path.x*2.094+clock*.56);
     float scatter=position.y;
     float w=cos(3.*a+path.x*2.094+clock*.56);
@@ -30,6 +32,16 @@ void main() {
     vec3 base=vec3(radius*sin(a),-8.78+.38*w+.2*scatter+.19*sin(2.*a+clock),radius*front);
     vec3 orbit=vec3(radius*sin(a)*(1.-.27*max(front,0.)),1.45-5.24*front+.32*w+scatter*.7,radius*.85*front);
     p=mix(base,orbit,gallery);
+    if(opening>.001){
+      float radius=mix(5.15,3.95,narrow)+1.04*w+scatter;
+      float azimuth=a+.42*clock+1.4*path.x+awakened*1.05;
+      vec3 loop=vec3(radius*sin(azimuth),.55+radius*.53*cos(azimuth),radius*.72*cos(azimuth));
+      float roll=path.x*1.047+clock*.136;
+      loop.xy=mat2(cos(roll),sin(roll),-sin(roll),cos(roll))*loop.xy;
+      loop*=1.+.18*awakened+.04*sin(clock*2.);
+      loop.y+=.85+awakened*1.42;
+      p=mix(p,loop,opening);
+    }
     float head=fract((clock*.165+path.x*.333)-position.x);
     float streak=exp(-head*13.);
     float hot=exp(-head*170.);
@@ -103,6 +115,9 @@ export function stardust(scene: T.Scene, mobile: boolean) {
     narrow: { value: 0 },
     gallery: { value: 0 },
     visibility: { value: 0 },
+    spin: { value: 0 },
+    opening: { value: 0 },
+    awakened: { value: 0 },
     density: { value: 1 },
   };
   function batch(positions: number[], path: number[], event: boolean) {
@@ -164,7 +179,13 @@ export function stardust(scene: T.Scene, mobile: boolean) {
     amount: number,
     visibility: number,
     density: number,
+    spin: number,
+    opening: number,
+    awakened: number,
   ) => {
+    uniforms.spin.value = spin;
+    uniforms.opening.value = opening;
+    uniforms.awakened.value = awakened;
     uniforms.clock.value = time;
     uniforms.narrow.value = +portrait;
     uniforms.gallery.value = amount;

@@ -7,6 +7,9 @@ import {
   FingerTap,
   HandTrack,
   PoseHold,
+  PalmLift,
+  wakePalm,
+  WAKE_HOLD,
   PalmMotion,
   pointing as isPointer,
   type Point,
@@ -28,6 +31,7 @@ export function gestures(
   const cursor = new HandTrack(),
     hand = new HandTrack(),
     pose = new PoseHold();
+  const lift = new PalmLift();
   const tap = new FingerTap(),
     palm = new PalmMotion();
   let tracked = -1,
@@ -82,6 +86,7 @@ export function gestures(
   const engine = new GestureEngine(dispatch);
   function reset() {
     engine.reset();
+    lift.reset();
     palm.reset();
     tap.reset();
     s.releaseHand();
@@ -110,10 +115,15 @@ export function gestures(
     if (training.open) {
       if (recording) {
         const elapsed = time - recording;
-        if (elapsed >= 2 && elapsed < 4 && hands.length === 2)
+        const single = (el("pose") as HTMLSelectElement).value === "wake";
+        if (elapsed >= 2 && elapsed < 4 && hands.length === (single ? 1 : 2))
           samples.push(poseFeatures(hands));
         el("calibration").textContent =
-          elapsed < 2 ? "准备 " + Math.ceil(2 - elapsed) : "保持双手姿势…";
+          elapsed < 2
+            ? "准备 " + Math.ceil(2 - elapsed)
+            : single
+              ? "保持单手张开…"
+              : "保持双手姿势…";
         if (elapsed >= 4) {
           const total =
             samples.length >= 5
@@ -121,7 +131,7 @@ export function gestures(
               : 0;
           el("calibration").textContent = total
             ? "已录入 " + total + " 帧"
-            : "没有看清双手，请重试";
+            : "没有看清手势，请重试";
           recording = 0;
         }
       }
@@ -132,7 +142,7 @@ export function gestures(
       return;
     }
     if (time - last > 0.32 && last > 0) reset();
-    const key = s.mode + "/" + s.layout + "/" + s.page;
+    const key = s.mode + "/" + s.layout + "/" + s.page + "/" + s.stage;
     if (key !== modeKey) {
       tap.reset();
       palm.reset();
@@ -157,6 +167,8 @@ export function gestures(
       engine.reset();
     }
     if (lastCount !== hands.length) {
+      lift.reset();
+      pose.reset();
       hand.reset();
       cursor.reset();
       tap.reset();
@@ -171,7 +183,8 @@ export function gestures(
         expiry = 0;
         pose.reset();
       }
-      el("handState").textContent = "等待双手入镜";
+      el("handState").textContent =
+        s.mode === "build" && s.stage === 3 ? "等待双手比心" : "等待手掌入镜";
       pointer.hidden = true;
       return;
     }
@@ -186,27 +199,39 @@ export function gestures(
     last = time;
     el("handState").textContent =
       hands.length === 2 ? "双手已识别" : "单手已识别";
+    const two = hands.length === 2;
+    if (s.mode === "build" && s.stage <= 1 && !two) {
+      const opened =
+        wakePalm(p, h.gesture, h.score) ||
+        poses.match(hands, new Set(["wake"]))?.ok;
+      if (!opened) {
+        pose.reset();
+        lift.reset();
+        return;
+      }
+      const fraction = lift.update(p, time);
+      if (s.stage === 0) {
+        if (pose.update("wake", time, WAKE_HOLD)) dispatch("wake");
+      } else {
+        el("handState").textContent =
+          "向上托起 " + Math.round(fraction * 100) + "%";
+        if (fraction >= 1) dispatch("grow");
+      }
+      return;
+    }
     const before = s.selected,
+      stage = s.stage,
       lastWish = s.wishAt;
     engine.update(hands, time, hands);
-    if (s.selected !== before || lastWish !== s.wishAt) {
+    if (s.stage !== stage || s.selected !== before || lastWish !== s.wishAt) {
       tap.reset();
       latch = lock = -1;
       return;
     }
-    if (s.mode === "build" && s.stage === 2 && engine.debug.swept) {
-      el("handState").textContent =
-        "画圆 " +
-        Math.min(98, Math.round((engine.debug.swept * 100) / 0.78)) +
-        "%";
-    }
-    const two = hands.length === 2;
-    const learned = two
-      ? poses.match(hands, new Set(["ground", "grow", "snow", "gifts"]))
-      : null;
+    const learned = two ? poses.match(hands, new Set(["grow", "gifts"])) : null;
     const open = h.gesture === "Open_Palm" && h.score > 0.46;
     const fist = h.gesture === "Closed_Fist" && h.score > 0.55;
-    let gesture = two
+    const gesture = two
       ? learned?.ok
         ? learned.name === "gifts"
           ? "heart"
@@ -217,12 +242,8 @@ export function gestures(
         : open
           ? "open"
           : "";
-    if (
-      two &&
-      hands.every((v) => v.gesture === "Open_Palm" && v.score > 0.5) &&
-      s.stage === 4
-    )
-      gesture = "snow";
+    if (s.mode === "build" && s.stage === 2)
+      el("handState").textContent = "拇指和中指贴合，再弹开";
     if (gesture === "open" && time - lastMoved < 0.12) pose.reset();
     else if (
       pose.update(
@@ -234,6 +255,17 @@ export function gestures(
       dispatch(gesture);
     if (s.selected !== before) return;
     pointer.hidden = true;
+    if (
+      s.mode === "build" &&
+      s.layout === "gallery" &&
+      !two &&
+      open &&
+      Math.abs(dx) < 0.18 &&
+      Math.abs(dx) > 0.002
+    ) {
+      s.idleUntil = time + 0.48;
+      s.rotate(dx * 3.35);
+    }
     if (s.mode !== "free") return;
     if (s.inspecting) {
       if (two) {

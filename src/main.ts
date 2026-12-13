@@ -112,12 +112,14 @@ async function run() {
       __starlit: {
         state,
         positions: world.positions,
+        galleryTurn: world.galleryTurn,
         frontmost: world.frontmost,
         feed: hands.feed,
         pick: world.pick,
       },
     });
   if (params.has("demo")) s.setMode("show", now());
+  else if (params.get("build") === "1") s.setMode("build", now());
   else if (params.get("heart") === "1") s.showLayout("heart");
   else if (params.get("gallery") === "1") s.showLayout("gallery");
   let previewWish = params.get("wish") === "1" && !params.has("demo");
@@ -133,6 +135,8 @@ async function run() {
       const link = new URL(location.pathname, location.origin);
       link.searchParams.set("camera", "off");
       if (s.mode === "show") link.searchParams.set("demo", "1");
+      else if (s.mode === "build" && s.layout === "tree")
+        link.searchParams.set("build", "1");
       else if (s.layout !== "tree") link.searchParams.set(s.layout, "1");
       const url = link.href;
       if (navigator.share) {
@@ -176,7 +180,7 @@ async function run() {
   click("build", build);
   click("restart", build);
   click("advance", () => {
-    if (s.stage < 6) s.advance(now());
+    if (s.stage < steps.length) s.advance(now());
     else free();
   });
   click("skip", free);
@@ -448,6 +452,7 @@ async function run() {
       s.mode,
       s.layout,
       s.stage,
+      el("handPanel").hidden,
       s.selected,
       s.page,
       s.view,
@@ -475,10 +480,25 @@ async function run() {
     );
     el("flip").setAttribute("aria-pressed", String(s.back));
     if (view && prevCard !== s.selected) music.ping(2);
-    if (build && prevStage !== s.stage) music.ping(Math.max(0, s.stage - 1));
+    if (
+      build &&
+      prevStage !== s.stage &&
+      s.stage > 0 &&
+      s.stage < steps.length
+    ) {
+      if (s.stage === 3) music.wish();
+      else music.ping(s.stage - 1);
+    }
     prevCard = s.selected;
     prevStage = s.stage;
-    const next = [s.mode, s.layout, s.stage, s.selected, s.page].join("/");
+    const next = [
+      s.mode,
+      s.layout,
+      s.stage,
+      s.selected,
+      s.page,
+      el("handPanel").hidden,
+    ].join("/");
     if (phase === next) return;
     phase = next;
     hintDue = t + 6.5;
@@ -497,9 +517,16 @@ async function run() {
     else if (build) {
       const step = steps[s.stage];
       el("advance").textContent = step
-        ? s.stage + 1 + " / 6　" + step[1]
+        ? s.stage + 1 + " / " + steps.length + "　" + step[1]
         : "自由探索";
-      guide(step?.[2] || "", false);
+      guide(
+        step
+          ? s.stage === 0 && el("handPanel").hidden
+            ? "开摄像头张掌，或轻点唤醒"
+            : step[2]
+          : "",
+        false,
+      );
     } else if (s.layout === "tree") guide("拖动旋转 · 点击照片摘取闪卡");
     else if (s.layout === "gallery")
       guide(

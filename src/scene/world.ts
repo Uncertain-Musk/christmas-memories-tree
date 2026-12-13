@@ -37,7 +37,7 @@ export function createWorld(
     blessing = 0;
   display.environment = closeUp.environment = scene.environment;
   closeUp.add(new T.AmbientLight(0xfff2dd, 1.45));
-  const sky = createFirmament(scene, mobile);
+  const sky = createFirmament(scene, mobile, renderer);
   const heartDust = createHeart(scene, mobile);
   const ray = new T.Raycaster();
   let cards: HoloCard[] = [];
@@ -62,6 +62,8 @@ export function createWorld(
     scale = 1;
   let blur = 0,
     layout = "tree",
+    shifted = -Infinity,
+    galleryTurn = 0,
     frameCost = 16,
     lastTuning = 0;
   const focusPoint = new T.Vector3(),
@@ -124,6 +126,7 @@ export function createWorld(
     if (page !== s.page) {
       cards.forEach((c) => c.dispose());
       page = s.page;
+      galleryTurn = s.galleryAngle;
       active = undefined;
       flight = 0;
 
@@ -210,6 +213,25 @@ export function createWorld(
       lastTuning = now;
     }
     const l = levels(s, now);
+    if (layout !== s.layout) shifted = now;
+    const phase = reduced.matches ? 1 : clamp((now - shifted) / 0.94);
+    const entering = s.layout === "gallery" && layout !== s.layout;
+    galleryTurn = entering
+      ? s.galleryAngle
+      : approach(
+          galleryTurn,
+          s.galleryAngle,
+          s.dragging ? 38 : now < s.idleUntil ? 22 : 12,
+          dt,
+        );
+    const orbitSlot = (-galleryTurn * cards.length) / (2 * Math.PI);
+    const seed = s.mode === "build" ? 1 - smooth(l.growth / 1.09) : 0;
+    const wake =
+      s.mode === "build" && s.stage > 0
+        ? s.stage === 1
+          ? smooth((now - s.lastStep) / 0.42)
+          : 1
+        : 0;
     const targetBurst = s.layout === "tree" ? 0 : 1;
     burst = approach(burst, targetBurst, 3.6, dt);
     orbitGlow = approach(orbitGlow, s.layout === "gallery" ? 1 : 0, 4, dt);
@@ -224,7 +246,9 @@ export function createWorld(
     );
     mainGroup.scale.set(1, 1, 1);
     mainGroup.position.y = 0.72 + 0.105 * Math.sin(now * 1.19) * (1 - burst);
-    camera.zoom = s.layout === "heart" ? 1 : s.treeZoom;
+    camera.zoom =
+      (heart ? 1 : s.treeZoom) *
+      (1 + 0.085 * Math.sin(phase * 2 * Math.PI) * (1 - phase));
     camera.updateProjectionMatrix();
     blessing = approach(blessing, heart ? 1 : 0, 5, dt);
     sky(
@@ -233,6 +257,9 @@ export function createWorld(
       pixelScale,
       orbitGlow,
       blessing,
+      galleryTurn,
+      phase,
+      s.layout === "tree",
     );
     updateOrnaments(
       dt,
@@ -270,8 +297,11 @@ export function createWorld(
       now - s.wishAt,
       portrait,
       orbitGlow,
-      Math.min(1, l.decor) * (1 - burst + orbitGlow),
+      Math.max(seed, Math.min(1, l.decor) * (1 - burst + orbitGlow)),
       density,
+      galleryTurn,
+      seed,
+      wake,
     );
     light(
       now,
@@ -284,6 +314,9 @@ export function createWorld(
       l.flash,
       l.wake,
       orbitGlow,
+      seed,
+      wake,
+      galleryTurn,
     );
     flight = approach(flight, s.inspecting ? 1 : 0, 5.5, dt);
     yaw = approach(yaw, s.yaw + (s.back ? Math.PI : 0), 13, dt);
@@ -355,7 +388,7 @@ export function createWorld(
         angle = Math.sin(sway) * 0.14;
         roll = Math.sin(sway * 0.85) * 0.067;
       } else if (s.layout === "gallery") {
-        p.copy(gallery(i, cards.length, s.orbit, now, hover, portrait));
+        p.copy(gallery(i, cards.length, orbitSlot, now, hover, portrait));
         const factor = clamp((p.z + 9) / 18);
         size =
           (portrait ? 1.04 : 1.49) *
@@ -416,19 +449,20 @@ export function createWorld(
         card.group.rotation.set(-0.035, angle, roll);
         card.group.scale.setScalar(size);
       }
-      const k = selected
-        ? 1
-        : 1 -
-          Math.exp(
-            -dt *
-              (layout !== s.layout
-                ? 4
-                : s.dragging
-                  ? 36
-                  : now < s.idleUntil
-                    ? 21
-                    : 9),
-          );
+      const k =
+        selected || (s.layout === "gallery" && now - shifted > 0.74)
+          ? 1
+          : 1 -
+            Math.exp(
+              -dt *
+                (layout !== s.layout
+                  ? 4
+                  : s.dragging
+                    ? 36
+                    : now < s.idleUntil
+                      ? 21
+                      : 9),
+            );
       card.group.position.lerp(p, k);
     });
     layout = s.layout;
@@ -475,5 +509,11 @@ export function createWorld(
     }
     return nearest?.index ?? -1;
   }
-  return { animate, pick, positions, frontmost };
+  return {
+    animate,
+    pick,
+    positions,
+    frontmost,
+    galleryTurn: () => galleryTurn,
+  };
 }

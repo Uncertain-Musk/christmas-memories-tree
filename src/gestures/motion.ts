@@ -55,6 +55,49 @@ export class PoseHold {
   }
 }
 
+// Track one palm from the wake pose. Let a continuous opening/lifting
+// movement carry through without waiting for a second static hold.
+export class PalmLift {
+  private anchor?: Point;
+  private at = -1;
+  private from = 0;
+  reset() {
+    this.anchor = undefined;
+    this.at = -1;
+  }
+  update(p: Point[], time: number) {
+    const c = p[9];
+    if (
+      !this.anchor ||
+      time - this.at > 0.24 ||
+      time < this.at ||
+      Math.abs(c.x - this.anchor.x) > 0.23 ||
+      c.y > this.anchor.y
+    ) {
+      this.anchor = { x: c.x, y: c.y };
+      this.from = time;
+    }
+    this.at = time;
+    const height = Math.min(0.104, Math.max(0.062, dist(p[0], c) * 0.56));
+    return time - this.from < 0.075
+      ? 0
+      : Math.max(0, Math.min(1, (this.anchor.y - c.y) / height));
+  }
+}
+
+// At 12 Hz the second recognition frame arrives after ~83 ms.
+export const WAKE_HOLD = 0.078;
+export function wakePalm(p: Point[], name: string, score: number) {
+  if (name === "Closed_Fist" && score > 0.44) return false;
+  if (name === "Open_Palm" && score > 0.4) return true;
+  // Fallback for an oblique palm or a low-confidence label.
+  return (
+    [8, 12, 16, 20].filter(
+      (i) => dist(p[i], p[0]) > 1.23 * dist(p[i - 2], p[0]),
+    ).length >= 3 && dist(p[8], p[20]) > 0.5 * dist(p[0], p[9])
+  );
+}
+
 export function pointing(p: Point[], name: string) {
   if (name === "Pointing_Up") return true;
   if (name === "Open_Palm" || name === "Closed_Fist") return false;

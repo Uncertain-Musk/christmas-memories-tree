@@ -8,7 +8,7 @@ const polar = (r: number, a: number, y: number) =>
 const pointVert = `
 attribute vec3 tint;
 attribute vec3 motion;
-uniform float time, density, growth, burst, ribbon, snow, flash, gallery;
+uniform float time, density, growth, burst, ribbon, snow, flash, gallery, spinAngle;
 varying float frost;
 varying vec3 light;
 varying float star;
@@ -27,6 +27,13 @@ void main(){
     float sprout = smoothstep(h-.025,h+.085,growth);
     power = sprout;
     p.y -= (1.-sprout)*2.;
+    // Gather the rising needles into a tip beneath the crystal.
+    if(growth<1.15){
+      float cone=smoothstep(.0,.31,growth-h);
+      p.xz*=mix(.12,1.,cone);
+      hue=mix(vec3(1.,.83,.56),hue,cone);
+      power*=1.+1.8*(1.-cone);
+    }
     float turn = (1.-sprout)*2.1;
     p.xz = mat2(cos(turn),-sin(turn),sin(turn),cos(turn))*p.xz;
     if(kind>1.5) power *= smoothstep(h-.015,h+.075,ribbon);
@@ -57,7 +64,7 @@ void main(){
     if(kind<.5){
       float arm=step(.5,fract(seed*.17))*3.14159;
       float r=.95+pow(fract(seed*.84),1.35)*6.8;
-      float a=arm+r*.96+time*.28+.32*sin(seed*6.)+1.8*(1.-burst);
+      float a=arm+r*.96+spinAngle+.15*sin(time*.64-r)+.32*sin(seed*6.)+1.8*(1.-burst);
       vec3 spiral=vec3(cos(a)*r,.19*r*sin(a)+.24*sin(seed*7.)+.25,sin(a)*r);
       cloud=mix(cloud,spiral,gallery);
       power*=1.+1.85*gallery;
@@ -293,6 +300,7 @@ export function createLights(scene: T.Scene, mobile: boolean, accent: string) {
     snow: { value: 1 },
     flash: { value: -2 },
     gallery: { value: 0 },
+    spinAngle: { value: 0 },
   };
   const fir = new Glitter(),
     air = new Glitter(),
@@ -516,7 +524,11 @@ export function createLights(scene: T.Scene, mobile: boolean, accent: string) {
     flash: number,
     wake: number,
     gallery: number,
+    opening: number,
+    awakened: number,
+    spinAngle: number,
   ) => {
+    u.spinAngle.value = spinAngle;
     u.time.value = time;
     u.density.value = density;
     u.growth.value = growth;
@@ -525,7 +537,15 @@ export function createLights(scene: T.Scene, mobile: boolean, accent: string) {
     u.snow.value = snow;
     u.flash.value = flash;
     u.gallery.value = gallery;
-    const brightness = light * (1 - burst);
+    const brightness =
+      (light + opening * (1.69 + 0.42 * awakened)) * (1 - burst);
+    star.position.y = radiant.position.y = T.MathUtils.lerp(
+      10.08,
+      0.85 + awakened * 1.42 + 0.22 * Math.sin(time * 1.7),
+      opening,
+    );
+    star.rotation.z =
+      opening * (0.18 * Math.sin(time * 1.2) + 1.257 * awakened);
     radiant.material.opacity =
       0.52 +
       0.08 * Math.sin(time * 1.42) +

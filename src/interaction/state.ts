@@ -1,12 +1,10 @@
 export type Mode = "free" | "build" | "show";
 export type Layout = "tree" | "gallery" | "heart";
 export const steps = [
-  ["ground", "唤醒", "双手平放，唤起星光"],
-  ["grow", "生长", "指尖相靠，双手上抬"],
-  ["circle", "装饰", "食指慢慢画一圈，顺逆时针都可以"],
-  ["snap", "点亮", "打个响指，点亮树顶星"],
-  ["snow", "飘雪", "双掌朝向镜头展开"],
-  ["heart", "祝福", "双手比心，拇指在上或在下都可以"],
+  ["wake", "唤醒", "张开一只手，掌心朝向镜头"],
+  ["grow", "生长", "向上托起手掌，让回忆生长"],
+  ["snap", "星河", "打个响指，展开星云画廊"],
+  ["heart", "祝福", "双手比心，送出祝福"],
 ];
 export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const smooth = (x: number) => {
@@ -57,6 +55,9 @@ export class Experience {
     this.idleUntil = at + 1.6;
   }
   orbit = 0;
+  get galleryAngle() {
+    return (-this.orbit * 2 * Math.PI) / this.visible;
+  }
   page = 0;
   stage = 0;
   started = 0;
@@ -161,14 +162,17 @@ export class Experience {
   }
   advance(now: number, action?: string) {
     if (this.mode !== "build" || this.stage >= steps.length) return false;
-    if (
-      action &&
-      (steps[this.stage][0] !== action || now - this.lastStep < 0.45)
-    )
-      return false;
+    if (action && steps[this.stage][0] !== action) return false;
     this.stage++;
     this.lastStep = now;
-    if (this.stage === 6) {
+    if (this.stage === 2) this.idleUntil = now + 0.65;
+    if (this.stage === 3) {
+      this.layout = "gallery";
+      this.treeZoom = 1;
+      this.velocity = 0;
+      this.idleUntil = 0;
+    }
+    if (this.stage === steps.length) {
       this.layout = "heart";
       this.heartUntil = now + 8.2;
     }
@@ -190,7 +194,7 @@ export class Experience {
         pace *
         (0.142 + 0.085 * Math.exp(-Math.max(0, now - this.started) / 6));
     } else if (this.layout === "gallery") {
-      this.orbit += (dt * pace * this.visible) / 48;
+      this.orbit += (dt * pace * this.visible) / 34;
     }
   }
 }

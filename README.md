@@ -4,7 +4,7 @@
 
 **[打开交互作品](https://uncertain-musk.github.io/christmas-memories-tree/)　·　[观看 30 秒演示](https://uncertain-musk.github.io/christmas-memories-tree/?demo=1)　·　[下载作品与制作 Skill](https://github.com/Uncertain-Musk/christmas-memories-tree/releases/latest)**
 
-[进入星云画廊](https://uncertain-musk.github.io/christmas-memories-tree/?gallery=1&camera=off)　·　[打开比心祝福](https://uncertain-musk.github.io/christmas-memories-tree/?heart=1&camera=off)　·　[看星愿花火](https://uncertain-musk.github.io/christmas-memories-tree/?wish=1&camera=off)
+[亲手点亮](https://uncertain-musk.github.io/christmas-memories-tree/?build=1&camera=off)　·　[进入星云画廊](https://uncertain-musk.github.io/christmas-memories-tree/?gallery=1&camera=off)　·　[打开比心祝福](https://uncertain-musk.github.io/christmas-memories-tree/?heart=1&camera=off)　·　[看星愿花火](https://uncertain-musk.github.io/christmas-memories-tree/?wish=1&camera=off)
 
 ![圣诞拾光树首屏](docs/tree.jpg)
 
@@ -15,12 +15,12 @@
 ## 先试这三种玩法
 
 - **自由探索**　完整树体会自行缓慢旋转，拖动可调整角度。空闲时会随机提示当前可用的操作。点击照片摘卡。右侧轨道键打开绕水晶星和金属星轨公转的画廊，爱心键送出祝福。超过 12 张照片时分组，每组最多 12 张，空闲约 22 秒轮换，也可点页码。
-- **亲手点亮**　从星尘开始，按底部提示逐步点亮。可以连续点金色按钮完成六步，也可以点右上角手势键，授权后用双手完成。
+- **亲手点亮**　先看星尘托起水晶星。打开摄像头，单手张掌，再向上托起，树枝、灯带与照片一起生长。打个响指展开画廊，再双手比心送出祝福。每步也能点金色按钮或画面完成。
 - **自动演示**　近景掠过、聚合、环绕、散开、赏卡、比心、归位。点画面或接管键即可继续操作。页面尝试自动播放音乐，浏览器拦截时点一下画面。点音符暂停或开启八音盒。
 
 | 操作 | 摄像头手势 | 鼠标、键盘或触屏 |
 | --- | --- | --- |
-| 点亮 | 双手平放、成峰上抬、食指画圈、响指、双掌展开、比心 | 逐次点击或按空格 |
+| 点亮 | 单手张掌、向上托起、响指、双手比心 | 逐次点击或按空格 |
 | 散开和聚合 | 张掌、握拳 | 轨道键 |
 | 旋转、摘卡 | 树上食指指向后下点或捏合。画廊下点直接打开最靠近镜头的卡 | 拖动、点击 |
 | 赏卡 | 移手带动卡片，手掌转动改变视角，向右倾斜换景 | 慢拖或 A、B |
@@ -35,11 +35,15 @@
 
 ## 怎样做手势
 
-自由探索会轮换当前可用的操作提示。拖动树或画廊时，前排照片与手指同向，松手后才会滑行。使用相机时，横移手掌转动场景，张掌停稳后进入画廊。比心时两只手的拇指相对，食指或中指也相对。拇指都朝上或都朝下均可，指尖允许留一点空隙。点亮时用一只手的食指画圈，取景框显示进度，顺逆方向都可以。画廊中食指轻轻往下点，直接摘取最靠前的一张，若想挑其他照片，可以指向后捏合。赏卡时手掌侧转，卡片会倾斜，继续翻到手背可看到祝福。
+自由探索会轮换当前可用的操作提示。拖动树或画廊时，前排照片与手指同向，松手后才会滑行。使用相机时，横移手掌转动场景，张掌停稳后进入画廊。比心时两只手的拇指相对，食指或中指也相对。拇指都朝上或都朝下均可，指尖允许留一点空隙。点亮时手掌向上移动，取景框显示进度。也可以双手搭出树尖上抬。雪花随树生长自然落下。画廊中食指轻轻往下点，直接摘取最靠前的一张，若想挑其他照片，可以指向后捏合。赏卡时手掌侧转，卡片会倾斜，继续翻到手背可看到祝福。
+
+| 单手唤醒 | 树与照片生长 | 响指展开 |
+| --- | --- | --- |
+| ![水晶星](docs/wake.jpg) | ![同步生长](docs/growth.jpg) | ![画廊转场](docs/unfold.jpg) |
 
 ## 星云画廊
 
-张掌或点击右侧轨道键，树上的星光在夜空里散开，照片绕着水晶星旋转。两条星云旋臂从中央伸出画面，竖屏下会随屏幕比例调整倾角。拖动画廊选照片，也可以点右上角分享，让朋友直接进入画廊。
+张掌或点击右侧轨道键，树上的星光在夜空里散开，照片绕着水晶星旋转。两条星云旋臂从中央伸出画面，竖屏下会随屏幕比例调整倾角。旋臂、星粒和照片一起转动，横移手掌或拖动时同向跟随，松手后随惯性滑行。点右上角分享，让朋友直接进入画廊。
 
 ![星云画廊](docs/gallery.jpg)
 
@@ -55,7 +59,7 @@
 
 ## 送给一个人
 
-**分享网页**　[发给朋友的链接](https://uncertain-musk.github.io/christmas-memories-tree/?camera=off)可直接打开。在线版右上角分享键会调起系统分享，不支持时复制地址或显示可复制的链接。演示中分享会保留自动演出。画廊和心形的分享链接分别带上 gallery=1 和 heart=1。收件人可自行选择是否开启相机。分享的是已部署的网页，私人单文件请直接发送给对方。
+**分享网页**　[发给朋友的链接](https://uncertain-musk.github.io/christmas-memories-tree/?camera=off)可直接打开。在线版右上角分享键会调起系统分享，不支持时复制地址或显示可复制的链接。演示中分享会保留自动演出。点亮开场、画廊和心形的分享链接分别带上 build=1、gallery=1 和 heart=1。收件人可自行选择是否开启相机。分享的是已部署的网页，私人单文件请直接发送给对方。
 
 **直接发送**　下载单文件 HTML，用支持 WebGL 2 的现代浏览器直接打开。照片、字体、八音盒、识别模型与 WASM 均已嵌入。桌面 Edge 已验证断网摄像头，受限预览器请改用外部浏览器或在线版。
 
@@ -94,7 +98,7 @@ python tools/pack_skill.py ../downloads
 
 ## 模块与验证
 
-- src/scene/firmament.ts 用一张程序生成的噪声纹理和实时着色器绘制三种场景的夜空。画廊中，星粒与云气共用螺旋轨迹。src/scene/heart.ts 渲染实心星云与金色拖尾，和照片共用 src/cards/layout.ts 的等弧长轨迹，stardust.ts 负责流星轨道和星愿花火。src/scene 负责冰晶枝梢、沿螺旋上行的暖金光点与冰蓝余光、实例化金属装饰、画廊星尘、雪、倒影与动态分辨率。src/cards 负责画廊、空间定位、卡背和多层 GLSL，近景只保留当前卡的完整纹理。
+- src/scene/firmament.ts 用一张程序生成的噪声纹理和实时着色器绘制三种场景的夜空。画廊中，星粒、云气和照片共用一个转角。触控设备单独渲染低分辨率远景，保留前景卡片和星尘的分辨率。系统开启减少动态效果时关闭转场光束和镜头推进。src/scene/heart.ts 渲染实心星云与金色拖尾，和照片共用 src/cards/layout.ts 的等弧长轨迹，stardust.ts 负责流星轨道和星愿花火。src/scene 负责冰晶枝梢、沿螺旋上行的暖金光点与冰蓝余光、实例化金属装饰、画廊星尘、雪、倒影与动态分辨率。src/cards 负责画廊、空间定位、卡背和多层 GLSL，近景只保留当前卡的完整纹理。
 - src/gestures 将双手关键点、模板与轨迹转为事件。触控设备优先使用 Web Worker，每次只处理一帧，后台能力不可用时回退到主线程并降低识别频率。src/interaction 与 src/main.ts 管理模式、射线选卡和触控。src/cinematic 编排演示和 Web Audio。
 - tools/build.mjs 同步网页和 Skill。公开部署包含 public/demo、分享预览图、模型和所需运行时。GitHub Actions 执行构建、单元测试、打包和 Pages 部署。
 - 运行 npm test 前先构建。端到端测试见[验收记录](docs/verification.md)。打开 ?debug 可查看状态并回放手部关键点。

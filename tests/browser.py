@@ -19,6 +19,33 @@ with sync_playwright() as p:
     page.locator("#free").click()
     page.wait_for_function("window.__starlit?.positions().length===8")
     page.wait_for_timeout(900)
+    # Replay the actual four-stage controller with one continuous palm lift.
+    assert page.evaluate("""()=>{
+        const {state:s,feed}=__starlit;
+        s.setMode('build',0);
+        const p=Array.from({length:21},()=>({x:.5,y:.6}));
+        p[0].y=.75;
+        const h={gesture:'Open_Palm',score:.95,landmarks:p};
+        feed([h],.01);feed([h],.11);
+        if(s.stage!==1)return false;
+        for(const q of p)q.y-=.12;
+        feed([h],.21);
+        if(s.stage!==2)return false;
+        h.gesture="None";
+        p[4]={x:.48,y:.31};p[12]={...p[4]};
+        feed([h],2.1);p[4]={x:.64,y:.51};feed([h],2.18);
+        if(s.stage!==3||s.layout!=='gallery')return false;
+        const pair=[-1,1].map(side=>{
+            const q=Array.from({length:21},()=>({x:.5+side*.2,y:.52}));
+            q[0].y=.68;q[4]={x:.5+side*.03,y:.52};q[8]={x:.5+side*.03,y:.32};
+            return {landmarks:q,gesture:'None',score:1}
+        });
+        for(let i=0;i<6;i++)feed(pair,3+i*.065);
+        const ok=s.layout==='heart'&&s.stage===4;
+        s.setMode('free',0);
+        return ok;
+    }""")
+    print("Single palm, lift, snap gallery and heart OK",flush=True)
     # Replay a snap while browsing, then verify gesture routing in both orientations.
     assert page.evaluate("""()=>{
         const {state:s,feed}=__starlit;

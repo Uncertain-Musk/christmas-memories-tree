@@ -97,9 +97,15 @@ def check_page(browser, url, output, mobile=False, offline=False, full_show=Fals
     shot("heart", 2410)
     assert page.locator("#message").is_visible()
     click("build")
-    for i in range(6):
+    shot("wake", 850)
+    for i, layout in enumerate(("tree", "tree", "gallery", "heart")):
         click("advance")
-        page.wait_for_function(f"__starlit.state.stage==={i+1}")
+        page.wait_for_function(f"__starlit.state.stage==={i+1} && __starlit.state.layout==='{layout}'")
+        if i == 1:
+            shot("growth", 1010)
+            pause(920)
+        if i == 2:
+            shot("unfold", 550)
     assert ev("__starlit.state.layout") == "heart"
     click("skip")
     click("show")

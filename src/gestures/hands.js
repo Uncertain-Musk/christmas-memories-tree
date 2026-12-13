@@ -189,7 +189,7 @@ export async function startHands(video, overlay, onFrame, onFailure, signal) {
     GestureRecognizer = data.vision.GestureRecognizer;
     fileset = data.fileset;
     model = data.model;
-    document.getElementById("handState").textContent = "正在启动双手识别…";
+    document.getElementById("handState").textContent = "正在启动手势识别…";
     if (
       mobile &&
       window.Worker &&

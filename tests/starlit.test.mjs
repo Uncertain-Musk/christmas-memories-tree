@@ -125,6 +125,76 @@ for (const count of [1, 3, 8, 12, 13, 24, 25, 79]) {
     },
   );
 }
+import {
+  PalmLift,
+  PoseHold,
+  wakePalm,
+  WAKE_HOLD,
+} from "../src/gestures/motion.ts";
+
+test("wake is quick and a single rising palm grows tree and cards together", () => {
+  assert.deepEqual(
+    steps.map((step) => step[0]),
+    ["wake", "grow", "snap", "heart"],
+  );
+  for (const hz of [8, 12, 20, 30]) {
+    const s = new Experience(8);
+    s.setMode("build", 0);
+    const palm = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.56 }));
+    palm[0].y = 0.7;
+    const hold = new PoseHold(),
+      lift = new PalmLift();
+    assert.equal(wakePalm(palm, "Closed_Fist", 0.95), false);
+    for (let i = 0; i < hz; i++) {
+      const t = i / hz;
+      lift.update(palm, t);
+      if (
+        hold.update(
+          wakePalm(palm, "Open_Palm", 0.91) ? "wake" : "",
+          t,
+          WAKE_HOLD,
+        )
+      ) {
+        assert(t <= 0.15 && s.advance(t, "wake"));
+      }
+    }
+    assert.equal(s.stage, 1);
+    assert.equal(lift.update(palm, 1), 0);
+    for (const p of palm) p.y -= 0.115;
+    assert.equal(lift.update(palm, 1 + 1 / hz), 1);
+    assert(s.advance(1.2, "grow"));
+    const mid = levels(s, 2.05);
+    assert(
+      mid.growth > 0.3 && mid.decor > 0.3 && mid.growth < 1 && mid.decor < 1,
+    );
+    assert(!s.advance(2.3, "circle"));
+    assert(s.advance(3.2, "snap"));
+    assert.equal(s.layout, "gallery");
+    assert(!s.advance(3.4, "snow"));
+    assert(s.advance(4, "heart"));
+    assert.equal(s.layout, "heart");
+    assert.equal(lift.update(palm, 5), 0);
+  }
+});
+
+test("gallery angle maps front cards, hand and drag to one rotation", () => {
+  for (const count of [1, 3, 8, 12]) {
+    const s = new Experience(count);
+    s.showLayout("gallery");
+    s.rotate(0.35);
+    assert(Math.abs(s.galleryAngle - 0.35) < 1e-6);
+    const p = gallery(0, count, s.orbit, 0, false, false);
+    assert(p.x > 0);
+    const current = s.galleryAngle;
+    s.tick(1, 0.05, false);
+    assert(s.galleryAngle < current);
+    s.hovered = 0;
+    const paused = s.galleryAngle;
+    s.tick(2, 0.05, false);
+    assert.equal(s.galleryAngle, paused);
+  }
+});
+
 test("one input per stage, timed blessing and free play", () => {
   const s = new Experience(8);
   s.setMode("build", 0);

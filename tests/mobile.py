@@ -47,11 +47,15 @@ with sync_playwright() as pw:
             return page.evaluate("i=>__starlit.positions().find(p=>p.index===i).x",idx)
         for direction in [1,-1]:
             x=left()
+            before=page.evaluate("__starlit.galleryTurn()")
             for i in range(7):
                 touch.send("Input.dispatchTouchEvent",{"type":"touchStart" if i==0 else "touchMove",
                           "touchPoints":[{"x":168+direction*i*9,"y":413}]})
             page.wait_for_timeout(225)
             assert (left()-x)*direction>.025,(name,direction,x,left())
+            if name=="gallery":
+                turn,goal=page.evaluate("[__starlit.galleryTurn(), __starlit.state.galleryAngle]")
+                assert (turn-before)*direction>.1 and abs(turn-goal)<.06,(turn,before,goal)
             touch.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
             page.wait_for_timeout(150)
     page.locator("#free").tap()

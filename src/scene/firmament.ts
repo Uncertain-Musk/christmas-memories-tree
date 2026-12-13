@@ -3,10 +3,10 @@ import * as T from "three";
 // A single sky for all three scenes. Low frequencies carry the light, high
 // frequencies break it up into filaments. Reuse the same tile at every scale.
 const shared = `
-uniform float time,aspect,gallery,heart,seedSize;
+uniform float time,aspect,gallery,heart,seedSize,spin,phase,returning;
 mat2 turn(float a){float s=sin(a),c=cos(a); return mat2(c,s,-s,c);}
 float tilt(){return mix(.32,1.08,1.-smoothstep(.65,1.38,aspect));}
-float arm(float r){return 1.94*log(.27+r)-1.36+.09*sin(.16*time)+.023*time;}
+float arm(float r){return 1.94*log(.27+r)-1.36+spin+.21*sin(.48*time-2.3*r);}
 vec2 frame(){return vec2(aspect,1.)/max(1.,aspect*.61);}
 `;
 const sky = `
@@ -30,9 +30,12 @@ void main(){
   float r=length(q);
   float bend=arm(r);
   vec2 disk=turn(-bend)*q;
-  vec2 wind=vec2(.024*time,.04*cos(time*.25));
-  vec2 n=field(3.7*p+wind+4.16);
-  vec2 w=field(8.*(p+.62*n)+vec2(8.,-3.)-wind*.43);
+  // Rotate texture coordinates in the same inclined plane as the stars.
+  vec2 flow=turn(-spin)*q;
+  vec2 fieldPoint=mix(p,turn(tilt())*vec2(flow.x,flow.y*.535),gallery);
+  vec2 wind=vec2(.048*time,.105*cos(time*.42));
+  vec2 n=field(3.7*fieldPoint+wind+4.16);
+  vec2 w=field(8.*(fieldPoint+.62*n)+vec2(8.,-3.)-wind*.43);
   float vapor=n.x+.6*n.y+.48*w.x+.2*w.y;
   float billow=smoothstep(-.21,.44,vapor);
   float mist=pow(max(0.,vapor+.38),2.);
@@ -76,11 +79,21 @@ void main(){
     nebula*=.54+.46*smoothstep(.045,.43,length(p));
     color=mix(color,1.-exp(-nebula*1.15),gallery);
   }
+  if(phase<1.){
+    float radius=length(p);
+    float front=2.32*mix(1.-pow(1.-phase,2.),pow(1.-phase,2.),returning);
+    float wave=exp(-abs(radius-front+.079*w.x)*12.);
+    float flare=exp(-phase*6.)*(exp(-radius*3.5)+.38*exp(-abs(p.y)*100.-abs(p.x)*1.65));
+    color+=mix(vec3(1.,.69,.31),vec3(1.,.27,.21),heart)*
+           (flare*1.3+wave*(.37+billow*.38)*(1.-phase));
+  }
   float vignette=1.-.44*smoothstep(.68,1.55,length(screen));
   float grain=texture2D(grains,gl_FragCoord.xy/256.).b-.5;
   gl_FragColor=vec4(color*vignette+grain*.013,1.);
 }`;
 const stars = `
+varying vec2 streak;
+varying float stretch;
 ${shared}
 varying vec3 tint;
 void main(){
@@ -94,10 +107,29 @@ void main(){
   float gold=smoothstep(.54,.96,seed);
   tint=mix(vec3(.48,.76,1.),vec3(1.,.78,.47),gold);
   tint*=(.21+.57*peak+.16*seed)*gallery*smoothstep(.04,.37,r);
+  float pulse=sin(phase*3.14159265);
+  stretch=0.;
+  streak=vec2(1.,0.);
+  if(phase<1. && seed>.74){
+    // Radial streaks share the dust draw. Only a fraction of grains elongate.
+    float a=seed*571.;
+    vec2 d=vec2(cos(a),sin(a));
+    float travel=mix(phase,1.-phase,returning);
+    float reach=(.18+.68*r)*travel*(1.8-travel*.7);
+    p=vec2(0.,.065)+d*reach/frame();
+    tint=mix(vec3(1.,.65,.27),vec3(.49,.78,1.),seed>.86?1.:0.)*pulse*(.6+peak);
+    tint*=mix(vec3(1.),vec3(1.,.47,.46),heart);
+    streak=vec2(d.x,-d.y);
+    stretch=pulse;
+  }
   gl_Position=vec4(p,.995,1.);
-  gl_PointSize=clamp((.9+seed*seed*1.64+peak*.87)*seedSize,1.,6.);
+  gl_PointSize=clamp((.9+seed*seed*1.64+peak*.87)*seedSize,1.,6.)+stretch*(8.+17.*peak)*min(seedSize,1.35);
 }`;
-export function createFirmament(scene: T.Scene, mobile: boolean) {
+export function createFirmament(
+  scene: T.Scene,
+  mobile: boolean,
+  renderer: T.WebGLRenderer,
+) {
   const data = new Uint8Array(256 * 256 * 4);
   let state = 526309;
   const random = () =>
@@ -113,6 +145,9 @@ export function createFirmament(scene: T.Scene, mobile: boolean) {
     gallery: { value: 0 },
     heart: { value: 0 },
     seedSize: { value: 1 },
+    spin: { value: 0 },
+    phase: { value: 1 },
+    returning: { value: 0 },
     grains: { value: noise },
   };
   const sheet = new T.Mesh(
@@ -150,27 +185,72 @@ export function createFirmament(scene: T.Scene, mobile: boolean) {
       transparent: true,
       blending: T.AdditiveBlending,
       vertexShader: stars,
-      fragmentShader: `varying vec3 tint;void main(){
-      vec2 d=2.*gl_PointCoord-1.;
-      gl_FragColor=vec4(tint,exp(-4.*dot(d,d)));
-    }`,
+      fragmentShader: `varying vec3 tint;
+      varying vec2 streak;
+      varying float stretch;
+      void main(){
+        vec2 d=2.*gl_PointCoord-1.;
+        d=vec2(dot(d,streak),dot(d,vec2(-streak.y,streak.x))*(1.+stretch*13.));
+        gl_FragColor=vec4(tint,exp(-3.5*dot(d,d)));
+      }`,
     }),
   );
   dust.renderOrder = -90;
   dust.frustumCulled = false;
-  scene.add(sheet, dust);
+  scene.add(dust);
+  // Limit the cost of layered noise on touch devices. Only the diffuse
+  // sky is resampled. Cards, streaks and dust remain at scene resolution.
+  let paintSky: (() => void) | undefined;
+  if (mobile) {
+    const backdrop = new T.Scene();
+    backdrop.add(sheet);
+    const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2);
+    const target = new T.WebGLRenderTarget(1, 1, { depthBuffer: false });
+    const image = new T.Mesh(
+      sheet.geometry,
+      new T.ShaderMaterial({
+        uniforms: { clouds: { value: target.texture } },
+        vertexShader: sheet.material.vertexShader,
+        fragmentShader:
+          "uniform sampler2D clouds; varying vec2 screen; void main(){gl_FragColor=texture2D(clouds,screen*.5+.5);}",
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    image.frustumCulled = false;
+    image.renderOrder = -100;
+    scene.add(image);
+    paintSky = () => {
+      const { width, height } = renderer.domElement;
+      const scale = Math.min(0.74, Math.sqrt(310000 / (width * height)));
+      target.setSize(
+        Math.max(1, Math.round(width * scale)),
+        Math.max(1, Math.round(height * scale)),
+      );
+      renderer.setRenderTarget(target);
+      renderer.render(backdrop, camera);
+      renderer.setRenderTarget(null);
+    };
+  } else scene.add(sheet);
   return (
     dt: number,
     ratio: number,
     dpr: number,
     gallery: number,
     heart: number,
+    spin: number,
+    phase: number,
+    returning: boolean,
   ) => {
     u.time.value += dt;
     u.aspect.value = ratio;
     u.gallery.value = gallery;
     u.heart.value = heart;
     u.seedSize.value = dpr;
-    dust.visible = gallery > 0.005;
+    u.spin.value = spin;
+    u.phase.value = phase;
+    u.returning.value = +returning;
+    dust.visible = gallery > 0.005 || phase < 1;
+    paintSky?.();
   };
 }
