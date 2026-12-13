@@ -40,7 +40,7 @@ export function gallery(
     Math.cos(arcAngle) *
       arcRadius *
       (1 - 0.27 * Math.max(0, Math.sin(arcAngle))),
-    1.25 +
+    1.62 +
       Math.sin(time * 1.05 + visIdx) * 0.16 -
       Math.sin(arcAngle) * (portrait ? 5.2 : 5.32),
     Math.sin(arcAngle) * arcRadius * 0.86,
@@ -50,8 +50,8 @@ export function gallery(
 }
 
 // Equal arc-length slots avoid piling cards into the cusp of the heart.
-export function heartPositions(n: number, portrait: boolean) {
-  const line = new T.CatmullRomCurve3(
+function heartCurve(portrait: boolean) {
+  return new T.CatmullRomCurve3(
     Array.from({ length: 160 }, (_, i) =>
       sampleHeartPoint(
         (i * tau) / 160,
@@ -62,17 +62,13 @@ export function heartPositions(n: number, portrait: boolean) {
     ),
     true,
   );
+}
+export function heartPositions(n: number, portrait: boolean) {
+  const line = heartCurve(portrait);
   return Array.from({ length: n }, (_, i) => line.getPointAt((i + 0.5) / n));
 }
 export function heartLine(portrait: boolean) {
-  return Array.from({ length: 241 }, (_, i) =>
-    sampleHeartPoint(
-      (i * tau) / 240,
-      portrait ? 0.375 : 0.64,
-      portrait ? 0.4 : 0.5,
-      4.8,
-    ),
-  );
+  return heartCurve(portrait).getSpacedPoints(480);
 }
 export function treeSlot(
   i: number,
@@ -81,9 +77,9 @@ export function treeSlot(
   time: number,
   portrait: boolean,
 ) {
-  const level = n === 1 ? 0.49 : 0.14 + 0.69 * (i / (n - 1));
-  const turn = n === 1 ? Math.sin(rotation) * 1.14 : rotation + 0.32 + i * 2.4;
-  const radius = (portrait ? 1.4 : 3.05) + (1 - level) * 6.8;
+  const level = n === 1 ? 0.49 : 0.175 + 0.655 * (i / (n - 1));
+  const turn = n === 1 ? Math.sin(rotation) * 1.14 : rotation + 0.19 + i * 2.4;
+  const radius = (portrait ? 1.48 : 3.42) + (1 - level) * 6.8;
   const z = Math.cos(turn);
   const p = new T.Vector3(
     Math.sin(turn) * radius,
@@ -92,7 +88,7 @@ export function treeSlot(
   );
   return {
     p,
-    light: 0.8 + 0.23 * z,
+    light: 0.93 + 0.14 * z,
     angle: Math.sin(turn) * 0.29,
     roll: 0.09 * Math.sin(i * 17 + time * 0.4),
   };

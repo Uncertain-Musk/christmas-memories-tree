@@ -1,8 +1,87 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GestureEngine } from "../src/gestures/gestures.js";
-import { FingerTap, PalmMotion } from "../src/gestures/motion.ts";
+import {
+  HandTrack,
+  PoseHold,
+  FingerTap,
+  PalmMotion,
+} from "../src/gestures/motion.ts";
 
+import { Experience } from "../src/interaction/state.ts";
+
+test("wish can only fire in exploration, retriggers after the trails fade", () => {
+  const s = new Experience(8);
+  assert(s.celebrate(1));
+  assert(!s.celebrate(2));
+  assert(s.celebrate(6));
+  s.open(4);
+  assert(!s.celebrate(11));
+  assert.equal(s.wishAt, -Infinity);
+  for (const mode of ["build", "show"]) {
+    s.setMode(mode, 12);
+    assert(!s.celebrate(14));
+  }
+  s.setMode("free", 15);
+  s.showLayout("gallery");
+  assert(s.celebrate(16));
+  s.showLayout("heart");
+  assert.equal(s.wishAt, -Infinity);
+});
+for (const shape of ["thumbs up", "thumbs down", "mismatched", "closed gap"]) {
+  test("two-hand heart: " + shape, () => {
+    const events = [];
+    const engine = new GestureEngine((name) => events.push(name));
+    const pair = [-1, 1].map((side) => {
+      const p = hand(0.5 + side * 0.2);
+      const top =
+        shape === "thumbs up" || (shape === "mismatched" && side === 1);
+      p[4] = { x: 0.5 + side * 0.04, y: top ? 0.33 : 0.52 };
+      p[8] = {
+        x: 0.5 + side * 0.038,
+        y: shape === "closed gap" ? 0.51 : top ? 0.51 : 0.34,
+      };
+      return { landmarks: p, gesture: "None", score: 1 };
+    });
+    for (let i = 0; i < 11; i++)
+      engine.update(
+        i === 2 ? pair.slice(1) : i % 2 ? [...pair].reverse() : pair,
+        i * 0.06,
+      );
+    assert.equal(
+      events.filter((e) => e === "heart").length,
+      shape.startsWith("thumbs") ? 1 : 0,
+    );
+    assert(!events.includes("snap"));
+  });
+}
+test("slow drift and reacquisition are not taps or rotations", () => {
+  const taps = new FingerTap(),
+    track = new HandTrack();
+  for (let i = 0; i < 12; i++) {
+    const p = hand();
+    for (const v of p) v.y += i * 0.012;
+    assert.equal(taps.update(p, i * 0.06, true), false);
+    const point = track.update(
+      { x: 0.5 + 0.001 * Math.sin(i), y: 0.3 },
+      i * 0.06,
+    );
+    assert.equal(point.dx, 0);
+  }
+  assert.equal(track.update({ x: 0.73, y: 0.31 }, 1.1).dx, 0);
+  assert(track.update({ x: 0.755, y: 0.31 }, 1.16).dx > 0.011);
+});
+test("a pose fires once across different tracking rates and one lost sample", () => {
+  for (const fps of [8, 12, 20, 30]) {
+    const hold = new PoseHold(),
+      events = [];
+    for (let i = 0; i < fps; i++)
+      if (hold.update(i === 4 ? "" : "open", i / fps, 0.285))
+        events.push(i / fps);
+    assert.equal(events.length, 1);
+    assert(events[0] >= 0.285 && events[0] < 0.43);
+  }
+});
 function hand(x = 0.5) {
   const p = Array.from({ length: 21 }, () => ({ x, y: 0.5, z: 0 }));
   p[0].y = 0.66;

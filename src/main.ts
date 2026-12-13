@@ -115,6 +115,8 @@ async function run() {
       },
     });
   if (params.has("demo")) s.setMode("show", now());
+  if (params.get("heart") === "1" && !params.has("demo")) s.showLayout("heart");
+  let previewWish = params.get("wish") === "1" && !params.has("demo");
   function click(id: string, fn: () => void) {
     el(id).onclick = () => {
       fn();
@@ -128,6 +130,7 @@ async function run() {
       const link = new URL(location.pathname, location.origin);
       link.searchParams.set("camera", "off");
       if (s.mode === "show") link.searchParams.set("demo", "1");
+      else if (s.layout === "heart") link.searchParams.set("heart", "1");
       const url = link.href;
       if (navigator.share) {
         try {
@@ -225,6 +228,7 @@ async function run() {
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, e);
     if (fingers.size > 1) {
+      s.endDrag(now(), false);
       multi = true;
       span = pinch();
       return;
@@ -235,7 +239,8 @@ async function run() {
     multi = false;
     yaw = s.yaw;
     pitch = s.pitch;
-    s.velocity = 0;
+    s.beginDrag(e.timeStamp / 1000);
+    s.hovered = -1;
     s.idleUntil = now() + 2;
   };
   canvas.onpointermove = (e) => {
@@ -267,18 +272,23 @@ async function run() {
         pitch + (dy / innerHeight) * 1.2,
       );
     else {
-      const delta = ((e.clientX - prev.clientX) / innerWidth) * 5;
-      s.rotate(delta);
-      s.velocity = clamp(
-        (delta * 640) / Math.max(8, e.timeStamp - prev.timeStamp),
-        -4,
-        4,
+      const gain =
+        s.layout === "gallery" ? 3.15 : innerWidth < innerHeight ? 2.92 : 4.65;
+      s.dragBy(
+        ((e.clientX - prev.clientX) * gain) / (innerWidth * s.treeZoom),
+        e.timeStamp / 1000,
       );
       s.hovered = -1;
     }
   };
+  let blankTap: PointerEvent | undefined;
   function release(e: PointerEvent) {
     fingers.delete(e.pointerId);
+    if (s.dragging)
+      s.endDrag(
+        e.timeStamp / 1000,
+        dragged && !multi && !s.inspecting && e.type === "pointerup",
+      );
     if (!multi && start && e.type === "pointerup") {
       const dx = e.clientX - start.clientX;
       if (!dragged) {
@@ -286,7 +296,20 @@ async function run() {
         else if (s.mode === "build") s.advance(now());
         else {
           const id = hit(e);
-          if (id >= 0) s.open(id);
+          if (id >= 0) {
+            blankTap = undefined;
+            s.open(id);
+          } else if (
+            blankTap &&
+            e.timeStamp - blankTap.timeStamp < 420 &&
+            Math.hypot(
+              e.clientX - blankTap.clientX,
+              e.clientY - blankTap.clientY,
+            ) < 40
+          ) {
+            s.celebrate(now());
+            blankTap = undefined;
+          } else blankTap = e;
         }
       } else if (
         s.inspecting &&
@@ -315,6 +338,10 @@ async function run() {
       return;
     if (e.key === "Escape") {
       close();
+      return;
+    }
+    if (e.code === "KeyS" && !e.repeat && s.mode === "free" && !s.inspecting) {
+      s.celebrate(now());
       return;
     }
     if (s.mode === "show") {
@@ -355,13 +382,15 @@ async function run() {
   const hintPools = {
     tree: [
       "张开手掌，让照片散成画廊",
-      "双手比心，送出冬日祝福",
+      "双手比心，拇指朝上或朝下都可以",
+      "打个响指，许一个圣诞愿望",
       "伸出食指，指向照片再轻轻下点",
       "指向照片后捏合，摘取一张闪卡",
     ],
     gallery: [
       "食指向下点一下，打开最前方的照片",
       "左右移动手掌，转动画廊",
+      "打个响指，看看星光会飞向哪里",
       "握拳把星光聚回树上",
       "双手比心，让照片围成心形",
     ],
@@ -369,6 +398,7 @@ async function run() {
     manual: [
       "点右上角摄像头，试试手势摘卡",
       "拖动树身，看看背后的照片",
+      "双击空白处，许一个圣诞愿望",
       "点击右侧爱心，展开祝福",
       "点一下照片，摘取全息卡",
       "点轨道图标，打开旋转画廊",
@@ -376,6 +406,7 @@ async function run() {
     manualGallery: [
       "点最前面的照片，打开闪卡",
       "左右拖动，找一张喜欢的照片",
+      "双击空白处，看看星光会飞向哪里",
       "再点一次轨道图标，回到树上",
     ],
     manualHeart: ["点一张照片，翻到背面读祝福", "再点一次爱心，回到树上"],
@@ -423,6 +454,9 @@ async function run() {
     key = current;
     document.body.classList.toggle("inspect", view);
     document.body.classList.toggle("scatter", s.layout !== "tree");
+    if (s.layout === "heart" && !document.body.classList.contains("blessing"))
+      music.blessing();
+    document.body.classList.toggle("blessing", s.layout === "heart");
     el("modes").hidden = el("side").hidden = !home;
     el("viewer").hidden = show || !view;
     el("prev").hidden = el("next").hidden = s.count === 1;
@@ -474,6 +508,7 @@ async function run() {
       );
     else guide("");
   }
+  let sounded = -Infinity;
   function frame() {
     const t = now(),
       elapsed = t - last,
@@ -482,6 +517,16 @@ async function run() {
     if (s.mode === "show") direct(s, t);
     if (start) s.idleUntil = t + 1.25;
     s.tick(t, dt, reduce.matches);
+    if (previewWish && t - s.started > 1.35 && !document.hidden) {
+      previewWish = false;
+      if (s.mode === "free" && !s.inspecting) s.celebrate(t);
+    }
+    if (s.wishAt > sounded) {
+      sounded = s.wishAt;
+      hintDue = t + 7;
+      guide("");
+      music.wish();
+    }
     if (
       t > until &&
       s.pages > 1 &&

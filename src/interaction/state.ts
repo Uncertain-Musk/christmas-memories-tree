@@ -6,7 +6,7 @@ export const steps = [
   ["circle", "装饰", "食指慢慢画一圈，顺逆时针都可以"],
   ["snap", "点亮", "打个响指，点亮树顶星"],
   ["snow", "飘雪", "双掌朝向镜头展开"],
-  ["heart", "祝福", "食指在上、拇指在下，双手相对比心"],
+  ["heart", "祝福", "双手比心，拇指在上或在下都可以"],
 ];
 export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const smooth = (x: number) => {
@@ -34,12 +34,41 @@ export class Experience {
   back = false;
   rotation = 0;
   velocity = 0;
+  dragging = false;
+  private dragSpeed = 0;
+  private movedAt = 0;
+  beginDrag(at: number) {
+    this.dragging = true;
+    this.velocity = this.dragSpeed = 0;
+    this.movedAt = at;
+  }
+  dragBy(delta: number, at: number) {
+    const dt = clamp(at - this.movedAt, 1 / 240, 0.14);
+    this.movedAt = at;
+    this.rotate(delta);
+    const v = clamp(delta / dt, -6, 6);
+    if (this.dragSpeed * v < 0) this.dragSpeed = 0;
+    this.dragSpeed = approach(this.dragSpeed, v, 22, dt);
+  }
+  endDrag(at: number, coast: boolean) {
+    this.dragging = false;
+    this.velocity =
+      coast && at - this.movedAt < 0.104 ? this.dragSpeed * 0.49 : 0;
+    this.idleUntil = at + 1.6;
+  }
   orbit = 0;
   page = 0;
   stage = 0;
   started = 0;
   lastStep = 0;
   heartUntil = 0;
+  wishAt = -Infinity;
+  celebrate(now: number) {
+    if (this.mode !== "free" || this.inspecting || now - this.wishAt < 4.8)
+      return false;
+    this.wishAt = now;
+    return true;
+  }
   idleUntil = 0;
   count: number;
   constructor(count: number) {
@@ -69,6 +98,7 @@ export class Experience {
     this.lastStep = now;
     this.rotation = 0;
     this.velocity = 0;
+    this.dragging = false;
     this.orbit = 0;
     this.treeZoom = 1;
     this.heartUntil = 0;
@@ -106,6 +136,7 @@ export class Experience {
     this.yaw = this.view ? 0.31 : -0.12;
   }
   close() {
+    this.wishAt = -Infinity;
     this.releaseHand();
     this.selected = -1;
     this.hovered = -1;
@@ -123,8 +154,10 @@ export class Experience {
     this.open((this.selected + delta + this.count) % this.count);
   }
   rotate(dx: number) {
-    if (this.layout === "gallery") this.orbit += dx * 2.1;
-    else this.rotation += dx;
+    // A positive drag must carry the nearest card right: x = sin((i - orbit)*step).
+    if (this.layout === "gallery")
+      this.orbit -= (dx * this.visible) / (2 * Math.PI);
+    else if (this.layout === "tree") this.rotation += dx;
   }
   advance(now: number, action?: string) {
     if (this.mode !== "build" || this.stage >= steps.length) return false;
@@ -137,7 +170,7 @@ export class Experience {
     this.lastStep = now;
     if (this.stage === 6) {
       this.layout = "heart";
-      this.heartUntil = now + 4.3;
+      this.heartUntil = now + 8.2;
     }
     return true;
   }
@@ -145,8 +178,10 @@ export class Experience {
     if (this.heartUntil && now >= this.heartUntil) this.setMode("free", now);
     if (this.inspecting || this.mode === "show" || this.layout === "heart")
       return;
-    this.rotate(this.velocity * dt);
-    this.velocity *= Math.exp(-4.2 * dt);
+    if (this.dragging) return;
+    const decay = Math.exp(-6.4 * dt);
+    this.rotate((this.velocity * (1 - decay)) / 6.4);
+    this.velocity *= decay;
     if (this.hovered >= 0 || now < this.idleUntil) return;
     const pace = reduced ? 0.24 : 1;
     if (this.layout === "tree") {

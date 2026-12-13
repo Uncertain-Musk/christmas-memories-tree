@@ -25,6 +25,33 @@ import { heartPositions, treeSlot, gallery } from "../src/cards/layout.ts";
 import { direct, levels } from "../src/cinematic/show.ts";
 import { GestureEngine } from "../src/gestures/gestures.js";
 
+test("dragging right moves the nearest print right with no coast until release", () => {
+  for (const n of [1, 3, 8, 12])
+    for (const portrait of [true, false])
+      for (const layout of ["tree", "gallery"]) {
+        const s = new Experience(n);
+        s.showLayout(layout);
+        const x = () =>
+          layout === "gallery"
+            ? gallery(0, n, s.orbit, 0, false, portrait).x
+            : treeSlot(0, n, s.rotation, 0, portrait).p.x;
+        const start = x();
+        s.beginDrag(1);
+        s.dragBy(0.31, 1.1);
+        const moved = x();
+        assert(moved > start);
+        s.tick(1.16, 0.06, false);
+        assert.equal(x(), moved);
+        s.endDrag(1.17, true);
+        s.tick(1.21, 0.04, false);
+        assert(x() > moved);
+        s.beginDrag(2);
+        s.dragBy(-0.3, 2.15);
+        s.endDrag(2.45, true);
+        assert.equal(s.velocity, 0);
+      }
+});
+
 for (const count of [1, 3, 8, 12, 13, 24, 25, 79]) {
   test(
     count + " cards fit grouped galleries and can be reached exactly once",
@@ -70,6 +97,8 @@ test("one input per stage, timed blessing and free play", () => {
   });
   assert.equal(s.layout, "heart");
   s.tick(11, 0.016, false);
+  assert.equal(s.layout, "heart");
+  s.tick(14.3, 0.016, false);
   assert.equal(s.mode, "free");
   assert.equal(s.layout, "tree");
 });

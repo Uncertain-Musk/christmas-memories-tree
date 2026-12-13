@@ -16,6 +16,32 @@ with sync_playwright() as p:
     page.goto(args.url + "?debug&camera=off")
     page.wait_for_function("window.__starlit?.positions().length===8")
     page.wait_for_timeout(900)
+    # Replay a snap while browsing, then verify gesture routing in both orientations.
+    assert page.evaluate("""()=>{
+        const {state:s,feed}=__starlit;
+        const p=Array.from({length:21},()=>({x:.5,y:.6}));
+        p[0].y=.75;p[4]={x:.48,y:.31};p[12]={...p[4]}
+        const h={gesture:"None",score:1,landmarks:p};
+        feed([h],1);p[4]={x:.64,y:.51};feed([h],1.08);
+        if(s.wishAt!==1.08 || s.inspecting) return false;
+        for(const t of [2,4]){
+            s.showLayout('tree');
+            const pair=[-1,1].map(side=>{
+              const q=Array.from({length:21},()=>({x:.5+side*.2,y:.52}));
+              q[0].y=.68;q[4]={x:.5+side*.03,y:t===2?.32:.52};
+              q[8]={x:.5+side*.03,y:t===2?.52:.32};
+              return {landmarks:q,gesture:'None',score:1}
+            })
+            for(let i=0;i<6;i++)feed(pair,t+i*.07);
+            if(s.layout!=='heart')return false;
+        }
+        s.showLayout('tree');
+        return !s.inspecting
+    }""")
+    page.locator("#world").dblclick(position={"x":95,"y":290})
+    assert page.evaluate("Number.isFinite(__starlit.state.wishAt)")
+    page.locator("#free").click()
+    page.wait_for_timeout(950)
     assert page.evaluate("""() => {
         const {state:s,positions,feed}=__starlit;
         const chosen=positions().sort((a,b)=>b.depth-a.depth)[0];

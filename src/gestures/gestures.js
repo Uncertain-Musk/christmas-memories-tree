@@ -69,6 +69,8 @@ export class GestureEngine {
     this.snap = [{ armed: null }, { armed: null }];
     this.lastSnap = -Infinity;
     this.heartFrames = 0;
+    this.heartAt = -1;
+    this.heartSeen = -1;
     this.heartLatched = false;
     this.squeeze = { state: "idle", max: 0, min: 9, lastEvent: -Infinity };
   }
@@ -84,7 +86,7 @@ export class GestureEngine {
     const dbg = { n: lms.length };
     this.status = "";
     const two = lms.length === 2;
-    const heart = this.detectHeart(lms, dbg);
+    const heart = this.detectHeart(lms, dbg, now);
     this.detectGround(lms, two, dbg);
     const peak = heart ? false : this.detectPeak(lms, two, now, dbg);
     this.detectCircle(lms, names, now, dbg);
@@ -94,7 +96,8 @@ export class GestureEngine {
       now,
       dbg,
     );
-    this.detectSnap(lms, now, dbg);
+    if (!heart) this.detectSnap(lms, now, dbg);
+    else for (const state of this.snap) state.armed = null;
     // Skipped while a heart is held, so making the heart cannot also squeeze out a snowball.
     if (!heart) this.detectSqueeze(lms, two, now, dbg);
     else this.squeeze.state = "idle";
@@ -291,7 +294,7 @@ export class GestureEngine {
       best = Math.max(best, Math.abs(this.wipeTrail[k].x - start));
     }
     dbg.wipe = best;
-    if (best > 0.3 && now - this.lastWipe > 1.0) {
+    if (best > 0.275 && now - this.lastWipe > 0.68) {
       this.lastWipe = now;
       this.wipeTrail = [];
       this.emit("wipe");
@@ -331,39 +334,54 @@ export class GestureEngine {
 
   // Use converging fingers and a vertical opening. A small gap, crossed
   // fingertips or a middle finger completing the arch are all acceptable.
-  detectHeart(lms, dbg) {
+  detectHeart(lms, dbg, now) {
     let heart = false;
     if (lms.length === 2) {
       const [a, b] = lms;
       const scale = (size(a) + size(b)) * 0.5;
       const base = d(centre(a), centre(b)) / scale;
       const thumbs = d(a[4], b[4]) / scale;
-      const top = Math.min(
+      const fingers = Math.min(
         ...[8, 12].flatMap((i) =>
           [8, 12].map((j) => {
-            const height = (a[4].y + b[4].y - a[i].y - b[j].y) / 2 / scale;
-            return height > 0.2 ? d(a[i], b[j]) / scale : Infinity;
+            // Both hands must agree on which side of the opening the thumbs occupy.
+            const left = (a[4].y - a[i].y) / scale;
+            const right = (b[4].y - b[j].y) / scale;
+            if (left * right <= 0 || Math.abs(left + right) < 0.4)
+              return Infinity;
+            if (d(a[4], a[i]) + d(b[4], b[j]) < 0.76 * scale) return Infinity;
+            return d(a[i], b[j]) / scale;
           }),
         ),
       );
       const inward =
         a[4].x > centre(a).x - 0.1 * scale &&
         b[4].x < centre(b).x + 0.1 * scale;
-      const aperture = ((d(a[4], a[8]) + d(b[4], b[8])) * 0.5) / scale;
-      dbg.heart = Math.max(top, thumbs);
+      dbg.heart = Math.max(fingers, thumbs);
       heart =
         base > 0.85 &&
         inward &&
-        aperture > 0.38 &&
-        top < 1.28 &&
+        fingers < 1.28 &&
         thumbs < 1.42 &&
-        top < base * 0.8 &&
+        fingers < base * 0.8 &&
         thumbs < base * 0.91;
+    }
+    if (now - this.heartSeen > 0.25) {
+      this.heartFrames = 0;
+      this.heartLatched = false;
+    }
+    if (heart) {
+      if (!this.heartFrames) this.heartAt = now;
+      this.heartSeen = now;
     }
     this.heartFrames = heart
       ? Math.min(5, this.heartFrames + 1)
       : Math.max(0, this.heartFrames - 1);
-    if (this.heartFrames >= 3 && !this.heartLatched) {
+    if (
+      this.heartFrames >= 2 &&
+      now - this.heartAt >= 0.115 &&
+      !this.heartLatched
+    ) {
       this.heartLatched = true;
       this.emit("heart");
     }

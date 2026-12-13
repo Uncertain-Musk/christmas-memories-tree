@@ -93,7 +93,7 @@ export class Particle {
     );
   }
 
-  update(dt, burst, growth, time) {
+  update(dt, burst, growth, time, emphasis) {
     const stage = (this.posTree.y + 9) / 18;
     const reveal = THREE.MathUtils.smoothstep(growth - stage, -0.02, 0.1);
     const size = this.isDust
@@ -103,7 +103,7 @@ export class Particle {
     if (reveal < 1 && !this.isDust) this.mesh.position.y -= (1 - reveal) * 2;
     this.mesh.rotation.x += dt * this.spinSpeed.x * burst;
     this.mesh.rotation.y += dt * (0.24 + this.spinSpeed.y * burst);
-    this.mesh.scale.setScalar(this.baseScale * size);
+    this.mesh.scale.setScalar(this.baseScale * size * emphasis);
     this.mesh.updateMatrix();
     this.instanced.mesh.setMatrixAt(this.instanced.index, this.mesh.matrix);
   }
@@ -269,7 +269,7 @@ export function createOrnaments(scene, renderer, mobile, accent) {
   createTree();
   createDust();
 }
-export function updateOrnaments(dt, burst, growth, time) {
-  for (const p of particleSystem) p.update(dt, burst, growth, time);
+export function updateOrnaments(dt, burst, growth, time, emphasis) {
+  for (const p of particleSystem) p.update(dt, burst, growth, time, emphasis);
   for (const m of instancedMeshes) m.instanceMatrix.needsUpdate = true;
 }

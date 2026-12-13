@@ -1,8 +1,10 @@
 import * as T from "three";
 import { createOrnaments, mainGroup, updateOrnaments } from "./ornaments.js";
+import { createHeart, heartPose } from "./heart";
+import { stardust } from "./stardust";
 import { createLights, createOrrery } from "./lights";
 import { HoloCard, type Collection } from "../cards/card";
-import { gallery, heartLine, heartPositions, treeSlot } from "../cards/layout";
+import { gallery, heartPositions, treeSlot } from "../cards/layout";
 import { Experience, approach, smooth, clamp } from "../interaction/state";
 import { levels } from "../cinematic/show";
 
@@ -28,15 +30,13 @@ export function createWorld(
   const mobile = matchMedia("(pointer: coarse)").matches;
   createOrnaments(scene, renderer, mobile, data.accent);
   const light = createLights(scene, mobile, data.accent);
+  const dust = stardust(scene, mobile);
   const jewel = createOrrery(scene, data.accent);
-  let orbitGlow = 0;
+  let orbitGlow = 0,
+    blessing = 0;
   display.environment = closeUp.environment = scene.environment;
   closeUp.add(new T.AmbientLight(0xfff2dd, 1.45));
-  const line = new T.Line(
-    new T.BufferGeometry(),
-    new T.LineBasicMaterial({ color: 0xffdfa4, transparent: true, opacity: 0 }),
-  );
-  scene.add(line);
+  const heartDust = createHeart(scene, mobile);
   const ray = new T.Raycaster();
   let cards: HoloCard[] = [];
   let page = -1,
@@ -112,8 +112,6 @@ export function createWorld(
     pixelScale = limit;
     resolution();
     hearts = heartPositions(s.visible, portrait);
-    line.geometry.dispose();
-    line.geometry = new T.BufferGeometry().setFromPoints(heartLine(portrait));
   }
   resize();
   addEventListener("resize", resize);
@@ -212,22 +210,32 @@ export function createWorld(
     orbitGlow = approach(orbitGlow, s.layout === "gallery" ? 1 : 0, 4, dt);
     jewel(now, orbitGlow, portrait);
     const heart = s.layout === "heart";
-    line.material.opacity = approach(
-      line.material.opacity,
-      heart ? 0.65 : 0,
-      5,
+
+    mainGroup.rotation.y = approach(
+      mainGroup.rotation.y,
+      s.rotation,
+      s.dragging ? 38 : 20,
       dt,
     );
-    line.visible = line.material.opacity > 0.01;
-    mainGroup.rotation.y = s.rotation;
     mainGroup.scale.set(1, 1, 1);
     mainGroup.position.y = 0.72 + 0.105 * Math.sin(now * 1.19) * (1 - burst);
     camera.zoom = s.layout === "heart" ? 1 : s.treeZoom;
     camera.updateProjectionMatrix();
-    updateOrnaments(dt, burst, l.growth, now);
+    blessing = approach(blessing, heart ? 1 : 0, 5, dt);
+    updateOrnaments(dt, burst, l.growth, now, 1 - 0.81 * blessing);
+    const density = (canvas.height / (halfHeight * 2)) * 36 * s.treeZoom;
+    const { age, beat } = heartDust(heart, now, portrait, density);
+    dust(
+      now,
+      now - s.wishAt,
+      portrait,
+      orbitGlow,
+      Math.min(1, l.decor) * (1 - burst + orbitGlow),
+      density,
+    );
     light(
       now,
-      (canvas.height / (halfHeight * 2)) * 36 * s.treeZoom,
+      density,
       l.growth,
       burst,
       l.decor,
@@ -250,30 +258,73 @@ export function createWorld(
       scene.add(active.group);
       active = undefined;
     }
+    const slots = cards.map((_, i) =>
+      treeSlot(i, cards.length, s.rotation, now, portrait),
+    );
     cards.forEach((card, i) => {
-      const parent = s.layout === "tree" ? scene : display;
+      // Render front prints after the luminous dust so no highlights wash over faces.
+      const parent =
+        s.layout === "tree" && card.group.position.z < -0.9 ? scene : display;
       if (card !== active && card.group.parent !== parent)
         parent.add(card.group);
       const hover = card.index === s.hovered;
-      const slot = treeSlot(i, cards.length, s.rotation, now, portrait);
+      const slot = slots[i];
       const p = slot.p;
-      let size = (portrait ? 0.85 : 1.03) * (hover ? 1.16 : 1);
+      const depth = clamp((p.z + 1.6) * 0.24);
+      let size =
+        (portrait ? 0.99 : 1.26) * (0.87 + 0.13 * depth) * (hover ? 1.12 : 1);
+      // Ease hidden prints out behind the trunk instead of leaving half a face in the branches.
+      const edge = (1 - (p.y + 8.3) / 18) * 6.5;
+      if (s.layout === "tree") {
+        size *= Math.max(
+          smooth((p.z + 2.5) / 2.5),
+          smooth((Math.abs(p.x) - edge * 0.89) / 1.36),
+        );
+        if (p.z < 0) {
+          // Retreat behind a nearer print before their projected frames intersect.
+          const scale = 36 / (36 - p.z);
+          for (const { p: other } of slots) {
+            if (other.z <= 0) continue;
+            const k = 36 / (36 - other.z);
+            const dx = Math.abs(other.x * k - p.x * scale);
+            const dy = Math.abs(other.y * k - p.y * scale);
+            const gap = Math.max(dx, dy / 1.5) / (portrait ? 0.99 : 1.26);
+            size *= 1 - smooth(-p.z / 2.5) * (1 - smooth((gap - 1.05) / 1.08));
+          }
+        }
+      }
       let brightness = slot.light,
         angle = slot.angle,
         roll = slot.roll;
       if (heart) {
         p.copy(hearts[i]);
-        size = (portrait ? 0.67 : 1.04) * Math.min(1, 9 / cards.length);
-        brightness = 1;
-        angle = roll = 0;
+        const u = (i + 0.5) / cards.length;
+        const arrival = 0.08 + Math.abs(u - 0.5) * 2 * 1.26;
+        const join = smooth((age - arrival + 0.45) / 0.59);
+        const sway = age * 1.28 + u * 2 * Math.PI;
+        const pose = heartPose(portrait);
+        const sizePulse =
+          (1 + 0.05 * beat + 0.012 * Math.sin(sway)) * pose.scale;
+        p.x *= sizePulse;
+        p.y = p.y * sizePulse + pose.y;
+        p.z += Math.sin(sway) * 0.54;
+        p.y += Math.sin(1.4 * sway) * 0.12;
+        size =
+          (portrait ? 0.72 : 1.09) *
+          Math.min(1, 9 / cards.length) *
+          (0.65 + 0.35 * join + 0.08 * beat);
+        brightness = 0.65 + 0.37 * join + 0.083 * beat;
+        angle = Math.sin(sway) * 0.16;
+        roll = Math.sin(sway * 0.85) * 0.076;
       } else if (s.layout === "gallery") {
         p.copy(gallery(i, cards.length, s.orbit, now, hover, portrait));
         const factor = clamp((p.z + 9) / 18);
         size =
-          (portrait ? 0.93 : 1.45) *
+          (portrait ? 1.04 : 1.49) *
+          Math.min(1, 9 / cards.length) *
           (0.78 + factor * 0.36) *
           (hover ? 1.12 : 1);
-        brightness = 0.57 + factor * 0.53;
+        brightness = 0.79 + factor * 0.29;
         angle = p.x * 0.036;
         roll *= 0.38;
       }
@@ -281,14 +332,23 @@ export function createWorld(
         (l.decor - (0.8 * (i + 0.5)) / cards.length) / 0.25,
       );
       const selected = card === active;
-      card.group.visible = selected || reveal > 0.005;
-      if (!card.group.visible) return;
+      card.group.visible = selected || (reveal > 0.005 && size > 0.045);
+      if (!card.group.visible) {
+        card.group.position.copy(p);
+        return;
+      }
       size *= reveal;
       card.preview(
         p.z > -0.55 || selected,
         brightness,
         Number(hover),
-        now * 1.5 + i * 3.4,
+        now * (1.82 + (i % 3) * 0.093) + i * 4.148,
+        orbitGlow,
+        Math.max(
+          heart ? beat : 0,
+          Math.exp(-Math.abs(now - s.wishAt - 0.42 - i * 0.12) * 3.4),
+        ),
+        selected,
       );
       if (selected) {
         const z = 24;
@@ -320,7 +380,17 @@ export function createWorld(
       }
       const k = selected
         ? 1
-        : 1 - Math.exp(-dt * (layout === s.layout ? 7 : 4));
+        : 1 -
+          Math.exp(
+            -dt *
+              (layout !== s.layout
+                ? 4
+                : s.dragging
+                  ? 36
+                  : now < s.idleUntil
+                    ? 21
+                    : 9),
+          );
       card.group.position.lerp(p, k);
     });
     layout = s.layout;

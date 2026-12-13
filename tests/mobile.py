@@ -36,10 +36,34 @@ with sync_playwright() as pw:
     assert page.evaluate("handPanel.hidden && !window.calls")
     assert not any(k in url for url in requests for k in ["/wasm/", "/models/", "vision_bundle"])
     print("Touch entry and header OK, zero camera/model requests before tap", flush=True)
+    # Check the projected card on the screen, not just the sign of an internal angle.
+    touch=page.context.new_cdp_session(page)
+    for name in ["tree","gallery"]:
+        if name=="gallery":
+            page.locator("#gallery").tap()
+        page.wait_for_timeout(1100)
+        idx=page.evaluate("__starlit.frontmost()")
+        def left():
+            return page.evaluate("i=>__starlit.positions().find(p=>p.index===i).x",idx)
+        for direction in [1,-1]:
+            x=left()
+            for i in range(7):
+                touch.send("Input.dispatchTouchEvent",{"type":"touchStart" if i==0 else "touchMove",
+                          "touchPoints":[{"x":168+direction*i*9,"y":413}]})
+            page.wait_for_timeout(225)
+            assert (left()-x)*direction>.025,(name,direction,x,left())
+            touch.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+            page.wait_for_timeout(150)
+    page.locator("#free").tap()
+    print("Actual two-way touch drags OK",flush=True)
     page.locator("#share").tap()
     target=urlsplit(page.evaluate("shared.url"))
     assert target.netloc == urlsplit(args.url).netloc and target.path==urlsplit(args.url).path
     assert parse_qs(target.query)=={"camera":["off"]}
+    page.locator("#heart").tap()
+    page.locator("#share").tap()
+    assert parse_qs(urlsplit(page.evaluate("shared.url")).query)=={"camera":["off"],"heart":["1"]}
+    page.locator("#heart").tap()
     page.evaluate("Object.defineProperty(navigator,'share',{value:undefined})")
     page.locator("#show").tap()
     page.locator("#share").tap()

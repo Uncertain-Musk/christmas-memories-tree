@@ -66,6 +66,7 @@ void main(){
     }
     p = mix(p,cloud,burst);
     power *= 1.-burst*.84;
+    if(kind<1.5) power*=.82+.18*gallery;
     float wave = exp(-abs(1.-h-flash)*22.);
     power *= (1.+wave*3.);
     size *= 1.+wave;
@@ -532,7 +533,7 @@ export function createLights(scene: T.Scene, mobile: boolean, accent: string) {
     star.scale.setScalar(brightness * (1 + 0.025 * Math.sin(time * 2)));
     star.rotation.y = Math.sin(time * 0.9) * 0.27;
     radiant.scale.setScalar(brightness * (7 + Math.sin(time * 2) * 0.6));
-    shimmer.material.opacity = 0.29 * brightness;
+    shimmer.material.opacity = 0.36 * brightness;
     const t = time % 10;
     meteor.visible = t < 1.75;
     meteor.material.opacity = 0.7 * Math.sin((t / 1.75) * Math.PI);

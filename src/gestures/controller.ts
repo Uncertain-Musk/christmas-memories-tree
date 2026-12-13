@@ -5,6 +5,8 @@ import { PoseLibrary, poseFeatures } from "./poses.js";
 
 import {
   FingerTap,
+  HandTrack,
+  PoseHold,
   PalmMotion,
   pointing as isPointer,
   type Point,
@@ -23,6 +25,9 @@ export function gestures(
   notify: (msg: string) => void,
   frontmost: () => number,
 ) {
+  const cursor = new HandTrack(),
+    hand = new HandTrack(),
+    pose = new PoseHold();
   const tap = new FingerTap(),
     palm = new PalmMotion();
   let tracked = -1,
@@ -35,7 +40,7 @@ export function gestures(
   const pointer = el("pointer");
   let last = -10,
     time = 0,
-    x = 0,
+    lastCount = 0,
     span = 0,
     drift = 0,
     pinched = false;
@@ -43,8 +48,7 @@ export function gestures(
     since = 0,
     latch = -1,
     expiry = 0,
-    hold = "",
-    heldAt = 0,
+    lastMoved = -1,
     lastAction = -1;
   let camera: AbortController | undefined;
   function dispatch(name: string) {
@@ -52,7 +56,12 @@ export function gestures(
       s.advance(time, name);
       return;
     }
-    if (s.mode === "show" || (name !== "heart" && time - lastAction < 0.55))
+    if (
+      s.mode === "show" ||
+      (name !== "heart" &&
+        time - lastAction <
+          (name === "wipe" ? 0.49 : name === "fist" ? 0.2 : 0.29))
+    )
       return;
     if (s.inspecting) {
       if (name === "snap") s.back = !s.back;
@@ -60,7 +69,10 @@ export function gestures(
       else if (name === "fist") s.close();
       else return;
     } else {
-      if (name === "heart" && s.layout !== "heart") s.showLayout("heart");
+      if (name === "snap") {
+        if (!s.celebrate(time)) return;
+      } else if (name === "heart" && s.layout !== "heart")
+        s.showLayout("heart");
       else if (name === "fist") s.showLayout("tree");
       else if (name === "open" && s.layout === "tree") s.showLayout("gallery");
       else return;
@@ -76,7 +88,10 @@ export function gestures(
     tracked = -1;
     drift = 0;
     pointer.hidden = true;
-    hold = "";
+    pose.reset();
+    cursor.reset();
+    hand.reset();
+    lastCount = 0;
     lock = latch = -1;
     span = 0;
     pinched = false;
@@ -112,17 +127,28 @@ export function gestures(
       }
       return;
     }
-    if (time - last > 0.46 && last > 0) reset();
+    if (s.dragging || document.querySelector("dialog[open]")) {
+      reset();
+      return;
+    }
+    if (time - last > 0.32 && last > 0) reset();
     const key = s.mode + "/" + s.layout + "/" + s.page;
     if (key !== modeKey) {
       tap.reset();
       palm.reset();
       lock = latch = -1;
+      pose.reset();
+      cursor.reset();
+      hand.reset();
+      expiry = 0;
       modeKey = key;
       engine.reset();
     }
     if (s.selected !== tracked) {
       tracked = s.selected;
+      pose.reset();
+      cursor.reset();
+      hand.reset();
       palm.reset();
       tap.reset();
       latch = lock = -1;
@@ -130,7 +156,21 @@ export function gestures(
       expiry = 0;
       engine.reset();
     }
+    if (lastCount !== hands.length) {
+      hand.reset();
+      cursor.reset();
+      tap.reset();
+      span = 0;
+      drift = 0;
+      if (hands.length === 2) palm.reset();
+      lastCount = hands.length;
+    }
     if (!hands.length) {
+      if (time - last > 0.12) {
+        latch = lock = s.hovered = -1;
+        expiry = 0;
+        pose.reset();
+      }
       el("handState").textContent = "等待双手入镜";
       pointer.hidden = true;
       return;
@@ -139,15 +179,21 @@ export function gestures(
       p = h.landmarks,
       center = p[9],
       nx = 1 - center.x;
-    const dx = last > 0 ? nx - x : 0;
-    drift = drift * 0.65 + dx;
-    x = nx;
+    const dt = clamp(time - last, 0.01, 0.2);
+    const { dx, dy } = hand.update({ x: nx, y: center.y }, time);
+    if (Math.hypot(dx, dy) / dt > 0.34) lastMoved = time;
+    drift = drift * Math.exp(-dt * 7) + dx;
     last = time;
     el("handState").textContent =
       hands.length === 2 ? "双手已识别" : "单手已识别";
-    const before = s.selected;
+    const before = s.selected,
+      lastWish = s.wishAt;
     engine.update(hands, time, hands);
-    if (s.selected !== before) return;
+    if (s.selected !== before || lastWish !== s.wishAt) {
+      tap.reset();
+      latch = lock = -1;
+      return;
+    }
     if (s.mode === "build" && s.stage === 2 && engine.debug.swept) {
       el("handState").textContent =
         "画圆 " +
@@ -177,11 +223,14 @@ export function gestures(
       s.stage === 4
     )
       gesture = "snow";
-    if (gesture !== hold) {
-      hold = gesture;
-      heldAt = time;
-    }
-    if (gesture && time - heldAt > (gesture === "heart" ? 0.18 : 0.34))
+    if (gesture === "open" && time - lastMoved < 0.12) pose.reset();
+    else if (
+      pose.update(
+        gesture,
+        time,
+        gesture === "heart" ? 0.15 : gesture === "fist" ? 0.23 : 0.285,
+      )
+    )
       dispatch(gesture);
     if (s.selected !== before) return;
     pointer.hidden = true;
@@ -189,13 +238,14 @@ export function gestures(
     if (s.inspecting) {
       if (two) {
         const d = distance(center, hands[1].landmarks[9]);
-        if (span > 0.05) s.zoom = clamp((s.zoom * d) / span, 0.65, 1.8);
+        if (span > 0.08 && d > 0.08 && Math.abs(d - span) < 0.15)
+          s.zoom = clamp(s.zoom * Math.pow(d / span, 0.84), 0.65, 1.8);
         span = d;
       } else {
         span = 0;
         if (!fist) {
           const motion = palm.update(p, time, h.world);
-          if (motion.flip && time - flipAt > 0.18) {
+          if (motion.flip && time - flipAt > 0.28) {
             s.back = !s.back;
             flipAt = time;
             lastAction = time;
@@ -216,10 +266,16 @@ export function gestures(
     }
     const ratio = distance(p[4], p[8]) / Math.max(distance(p[0], p[9]), 0.025);
     const pointing = isPointer(p, h.score > 0.34 ? h.gesture : "None");
-    const tapped = !two && !open && tap.update(p, time, pointing);
+    const tapped = !two && !open && !fist && tap.update(p, time, pointing);
     if (tapped) {
       const index =
-        s.layout === "gallery" ? frontmost() : time < expiry ? latch : lock;
+        s.layout === "gallery"
+          ? frontmost()
+          : time < expiry
+            ? latch
+            : time - since >= 0.06
+              ? lock
+              : -1;
       if (index >= 0) {
         s.open(index);
         lastAction = time;
@@ -230,7 +286,8 @@ export function gestures(
     if (two || open || fist) tap.reset();
     if (
       !two &&
-      ratio < 0.45 &&
+      !open &&
+      ratio < 0.36 &&
       !pinched &&
       latch >= 0 &&
       time < expiry &&
@@ -242,11 +299,13 @@ export function gestures(
       lastAction = time;
       return;
     }
-    if (ratio > 0.53) pinched = false;
+    if (ratio < 0.36) pinched = true;
+    if (ratio > 0.51) pinched = false;
 
     if (!two && pointing) {
-      const u = clamp(0.5 + (0.5 - p[8].x) * 1.28),
-        v = clamp(0.5 + (p[8].y - 0.5) * 1.24);
+      const tip = cursor.update(p[8], time);
+      const u = clamp(0.5 + (0.5 - tip.x) * 1.28),
+        v = clamp(0.5 + (tip.y - 0.5) * 1.24);
       pointer.hidden = false;
       pointer.style.left = u * 100 + "%";
       pointer.style.top = v * 100 + "%";
@@ -254,10 +313,11 @@ export function gestures(
       if (hit !== lock) {
         lock = hit;
         since = time;
+        if (hit >= 0 && hit !== latch) expiry = 0;
       }
       if (lock >= 0 && time - since >= 0.055) {
         latch = lock;
-        expiry = time + 0.46;
+        expiry = time + 0.32;
       }
       pointer.classList.toggle("locked", time < expiry);
       el("handState").textContent =
@@ -269,9 +329,12 @@ export function gestures(
       s.idleUntil = time + 0.55;
     } else {
       lock = -1;
-      if (!two && open && Math.abs(dx) > 0.005 && Math.abs(dx) < 0.19) {
-        s.rotate(dx * 4);
-        s.velocity = clamp(dx * 15, -1.7, 1.7);
+      cursor.reset();
+      if (!two && open) {
+        s.idleUntil = time + 0.48;
+        s.velocity = 0;
+        if (Math.abs(dx) < 0.18 && Math.abs(dx) > 0.002)
+          s.rotate(dx * (s.layout === "gallery" ? 3.35 : 4.15));
       }
     }
     s.hovered = time < expiry ? latch : lock;

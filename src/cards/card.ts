@@ -143,10 +143,43 @@ const sparks = artwork((g) => {
       i % 7 === 0 ? 9 : 2,
     );
 });
+// A thin rim, a traveling pair of glints and two differently timed corner stars.
+// Shared geometry keeps these highlights aligned even while a card is banking.
+const aureole = new T.PlaneGeometry(5.6, 6.6);
+const shineFragment = `
+varying vec2 xy;
+uniform float phase, light, gallery, wish;
+float star(vec2 p,float radius) {
+  vec2 q=abs(p)/radius;
+  float r=length(q);
+  vec2 beams=exp(-q*vec2(2.9,2.4)-q.yx*39.);
+  return (1.2*beams.x+beams.y+1.65*exp(-r*r*190.)+.23*exp(-r*5.))*max(0.,1.-r);
+}
+void main(){
+  vec2 a=abs(xy)-vec2(.90,1.40);
+  float d=length(max(a,0.))+min(max(a.x,a.y),0.)-.1;
+  float wave=.5+.5*sin(phase*1.56);
+  vec3 gold=vec3(1.,.69,.31), ice=vec3(.48,.88,1.);
+  vec3 tint=mix(gold,ice,.5+.5*sin(phase*.88+xy.y*1.85-xy.x*.76));
+  float pulse=pow(wave,4.);
+  float halo=(.19+.09*wave+.17*gallery+.19*wish)*exp(-abs(d)*4.8)
+               +.49*exp(-abs(d)*36.);
+  vec3 rgb=halo*tint*smoothstep(-.052,.015,d);
+  float u=mod(phase*.85,10.);
+  vec2 trail=vec2(clamp(u-1.,-1.,1.)-clamp(u-5.,0.,2.),
+                  1.5-clamp(u-2.,0.,3.)+clamp(u-7.,0.,3.));
+  float flash=star(xy-trail,.55+.45*gallery+.32*wish);
+  float first=star(xy-vec2(.975,1.47),.76+.73*pulse+.34*gallery);
+  float other=star(xy+vec2(.974,1.47),.65+.79*pow(1.-wave,3.)+.32*gallery);
+  rgb+=vec3(1.,.92,.67)*first*(.31+1.72*pulse+wish)
+      +vec3(.74,.9,1.)*other*(.32+1.85*pow(1.-wave,4.))
+      +mix(ice,gold,wave)*flash*(1.+gallery+wish);
+  gl_FragColor=vec4(rgb*light,0.);
+}`;
 const previewFragment = `
 varying vec2 st;
 uniform sampler2D photo;
-uniform float light, glow, phase;
+uniform float light, glow, phase, gallery, wish;
 void main(){
   vec2 p=st;
   float edge=min(min(p.x,1.-p.x),min(p.y,1.-p.y)*1.5);
@@ -154,16 +187,21 @@ void main(){
   vec3 col=texture2D(photo,p).rgb;
   float band=pow(.5+.5*sin(phase+6.*p.x+3.*p.y),17.);
   vec3 film=.67+.33*cos(vec3(0.,2.1,4.2)+p.x*6.+phase);
-  col+=film*band*(.045+.15*glow);
+  float luminance = dot(col,vec3(.21,.72,.07));
+  col = mix(col, sqrt(max(col,vec3(0.))), .22*(1.-luminance));
+  float outer=smoothstep(.18,.48,length((p-.5)*vec2(1.,1.12)));
+  col+=film*band*(.045+.14*outer+.09*gallery*outer+.09*glow+.18*wish);
+  col+=outer*film*pow(.5+.5*sin(phase*1.5+15.*p.x-8.*p.y),16.)*.086;
   float rim=1.-smoothstep(.019,.023,edge);
   rim+=.66*(1.-smoothstep(.003,.006,abs(edge-.041)));
-  col=mix(col,gold+film*.22*band,clamp(rim,0.,1.));
+  col=mix(col,gold+film*(.23+.41*band+.3*wish),clamp(rim,0.,1.));
   gl_FragColor=vec4(col*light*1.13+glow*.09,1.);
 }`;
 
 export class HoloCard {
   group = new T.Group();
   front: T.Mesh<T.ShapeGeometry, T.ShaderMaterial>;
+  aura: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
   thumb: T.Texture;
   mid?: T.Texture;
   ready = false;
@@ -183,20 +221,50 @@ export class HoloCard {
         light: { value: 1 },
         glow: { value: 0 },
         phase: { value: 0 },
+        gallery: { value: 0 },
+        wish: { value: 0 },
       },
     });
+    this.aura = new T.Mesh(
+      aureole,
+      new T.ShaderMaterial({
+        uniforms: mat.uniforms,
+        transparent: true,
+        depthWrite: false,
+        blending: T.CustomBlending,
+        blendSrc: T.OneFactor,
+        blendDst: T.OneFactor,
+        vertexShader:
+          "varying vec2 xy; void main(){xy=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+        fragmentShader: shineFragment,
+      }),
+    );
+    this.aura.position.z = 0.038;
+    this.group.add(this.aura);
     this.front = new T.Mesh(plane, mat);
     this.front.position.z = 0.027;
     this.front.userData.index = index;
     this.group.add(new T.Mesh(sides, edge), this.front);
   }
-  preview(near: boolean, brightness: number, glow: number, phase: number) {
+  preview(
+    near: boolean,
+    brightness: number,
+    glow: number,
+    phase: number,
+    gallery: number,
+    wish: number,
+    selected: boolean,
+  ) {
     const u = this.front.material.uniforms;
     if (near && !this.mid) this.mid = loader.load(this.print.mid);
     u.photo.value = near && this.mid?.image ? this.mid : this.thumb;
     u.light.value = brightness;
     u.glow.value = glow;
     u.phase.value = phase;
+    u.gallery.value = gallery;
+    u.wish.value = wish;
+    this.aura.visible = !selected;
+    if (this.ready) this.plates[0].material.uniforms.shimmer.value = phase;
   }
   async develop() {
     const token = ++this.revision;
@@ -233,6 +301,7 @@ export class HoloCard {
       depth: { value: 1 },
       foil: { value: this.print.foil },
       finish: { value: 0 },
+      shimmer: { value: 0 },
     };
     for (const [i, name] of [
       "background",
@@ -295,6 +364,7 @@ export class HoloCard {
     this.release();
     this.thumb.dispose();
     this.mid?.dispose();
+    this.aura.material.dispose();
     this.front.material.dispose();
     this.group.removeFromParent();
   }

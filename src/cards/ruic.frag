@@ -3,7 +3,7 @@
  precision highp float;
  varying vec2 st;
  uniform sampler2D bgA,fgA,bgB,fgB,txA,fx,reverseArt;
- uniform float layer,shift,foil,depth,finish,detail;
+ uniform float layer,shift,foil,depth,finish,detail,shimmer;
  uniform vec2 eye,focus;
  float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
  vec3 spectrum(float phase){
@@ -62,5 +62,7 @@
      float safe=layer==1. ? .17+.70*smoothstep(.14,.38,length(p-vec2(.5,.65))) : 1.;
      col+=trace*safe*(vec3(.28,.22,.16)+film*.16);
    }
+   float edgeLight=pow(.5+.5*cos(shimmer*1.35+7.*p.x-4.*p.y),6.);
+   col+=spectrum(shimmer*.12+p.y*.68)*(.08+.32*edgeLight)*(1.-smoothstep(.001,.034,edge));
    gl_FragColor=vec4(clamp(col,0.,1.),printColor.a);
  }

@@ -3,6 +3,58 @@ export type Point = { x: number; y: number; z?: number };
 export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const limit = (v: number, max: number) => Math.max(-max, Math.min(max, v));
 
+// Normalize in camera time, so a slow phone doesn't need more real time to
+// confirm the same pose. Small movements are damped, decisive ones catch up.
+export class HandTrack {
+  private sample?: Point;
+  private at = -1;
+  reset() {
+    this.sample = undefined;
+    this.at = -1;
+  }
+  update(p: Point, now: number) {
+    const dt = now - this.at,
+      previous = this.sample;
+    this.at = now;
+    const distance = previous ? dist(p, previous) : 0;
+    if (!previous || dt <= 0 || dt > 0.21 || distance > 0.245) {
+      this.sample = { x: p.x, y: p.y };
+      return { ...this.sample, dx: 0, dy: 0 };
+    }
+    const speed = distance / Math.max(0.025, dt);
+    const response = 1 - Math.exp(-dt * (10 + Math.min(45, speed * 36)));
+    const dx = distance < 0.003 ? 0 : (p.x - previous.x) * response;
+    const dy = distance < 0.003 ? 0 : (p.y - previous.y) * response;
+    this.sample = { x: previous.x + dx, y: previous.y + dy };
+    return { ...this.sample, dx, dy };
+  }
+}
+
+export class PoseHold {
+  private pose = "";
+  private start = 0;
+  private seen = -1;
+  private delivered = false;
+  reset() {
+    this.pose = "";
+    this.seen = -1;
+    this.delivered = false;
+  }
+  update(pose: string, time: number, wait: number) {
+    if (time - this.seen > 0.19) this.reset();
+    if (!pose) return false;
+    this.seen = time;
+    if (this.pose !== pose) {
+      this.pose = pose;
+      this.start = time;
+      this.delivered = false;
+    }
+    if (this.delivered || time - this.start < wait) return false;
+    this.delivered = true;
+    return true;
+  }
+}
+
 export function pointing(p: Point[], name: string) {
   if (name === "Pointing_Up") return true;
   if (name === "Open_Palm" || name === "Closed_Fist") return false;
@@ -31,11 +83,11 @@ export class FingerTap {
     this.next = 0;
   }
   update(p: Point[], time: number, extended: boolean) {
-    this.history = this.history.filter((a) => time - a.t <= 0.33);
+    this.history = this.history.filter((a) => time - a.t <= 0.255);
     if (time < this.next) return false;
     const tip = p[8],
       base = p[5],
-      scale = Math.max(0.055, dist(p[0], p[9]));
+      scale = Math.max(0.105, Math.min(0.215, dist(p[0], p[9])));
     const relative = tip.y - base.y;
     const z = (tip.z ?? 0) - (base.z ?? 0);
     const tapped = this.history.some((a) => {
@@ -45,14 +97,16 @@ export class FingerTap {
         horizontal = Math.abs(tip.x - a.x);
       const stroke =
         down > Math.max(0.027, 0.23 * scale) &&
-        down > age * 0.19 &&
-        horizontal < down * 0.85;
+        down > age * 0.31 &&
+        (relative - a.relative > 0.075 * scale ||
+          down > Math.max(0.065, 0.39 * scale)) &&
+        horizontal < down * 0.74;
       const bend =
-        relative - a.relative > 0.205 * scale &&
-        down > 0.014 &&
+        relative - a.relative > 0.196 * scale &&
+        down > Math.max(0.022, 0.17 * age) &&
         horizontal < 0.042;
       const press =
-        a.z - z > 0.26 * scale && Math.abs(down) < 0.045 && horizontal < 0.042;
+        a.z - z > 0.32 * scale && Math.abs(down) < 0.045 && horizontal < 0.042;
       return stroke || bend || press;
     });
     if (tapped) {
@@ -78,7 +132,7 @@ export class PalmMotion {
     this.origin = undefined;
   }
   update(p: Point[], now: number, world?: Point[]) {
-    if (now - this.previous > 0.48) this.reset();
+    if (now - this.previous > 0.28) this.reset();
     this.previous = now;
     const q = world ?? p;
     const u = q[5],
@@ -96,11 +150,11 @@ export class PalmMotion {
     const size = dist(w, q[9]);
     const facing =
       nz / Math.max(Math.hypot(nx, ny, nz), size * size * 0.72, 0.00001);
-    const direction = Math.abs(facing) > 0.31 ? Math.sign(facing) : 0;
+    const direction = Math.abs(facing) > 0.36 ? Math.sign(facing) : 0;
     let flip = false;
     if (direction && this.side && direction !== this.side) {
       if (this.frames++ === 0) this.since = now;
-      if (this.frames >= 2 && now - this.since >= 0.036) {
+      if (this.frames >= 2 && now - this.since >= 0.054) {
         this.side = direction;
         this.frames = 0;
         flip = true;

@@ -50,6 +50,32 @@ export class Music {
         true,
       );
   }
+  blessing() {
+    if (!this.active) return;
+    const start = this.ctx!.currentTime;
+    [72, 76, 79, 84, 88, 91, 96, 79, 84, 88].forEach((n, i) =>
+      this.note(
+        n,
+        start + [0.07, 0.29, 0.54, 0.73, 0.96, 1.15, 1.34, 1.38, 1.46, 1.75][i],
+        0.034,
+        3.25,
+        true,
+      ),
+    );
+  }
+  wish() {
+    if (!this.active) return;
+    const start = this.ctx!.currentTime;
+    [72, 79, 84, 88, 91, 96, 91, 100].forEach((n, i) =>
+      this.note(
+        n,
+        start + [0, 0.12, 0.23, 0.34, 0.5, 0.79, 1.27, 1.82][i],
+        0.044,
+        2.65,
+        true,
+      ),
+    );
+  }
   private schedule() {
     const melody = [
       76, 76, 76, 0, 76, 76, 76, 0, 76, 79, 72, 74, 76, 0, 0, 0, 77, 77, 77, 77,
