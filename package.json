@@ -1,0 +1,23 @@
+{
+  "name": "starlit-christmas-tree",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && node tools/build.mjs",
+    "dev": "npm run build && node tools/serve.mjs",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource/cormorant-garamond": "5.2.6",
+    "@mediapipe/tasks-vision": "0.10.22-rc.20250304",
+    "lucide": "0.468.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.180.0",
+    "prettier": "3.6.2",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}

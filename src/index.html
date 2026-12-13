@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050d1a">
+<title>星屑藏片 · Starlit Christmas Tree</title>
+<link rel="icon" href="data:,">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<main>
+  <canvas id="world" aria-label="全息圣诞树，拖动旋转，选择照片查看闪卡"></canvas>
+  <header>
+    <div class="wordmark"><i data-lucide="sparkles"></i><div><h1 id="title">星屑藏片</h1><em>Starlit Christmas Tree</em></div></div>
+    <div class="controls glass">
+      <button id="camera" aria-label="手势控制" title="手势控制"><i data-lucide="hand"></i><span>手势</span></button>
+      <button id="music" aria-label="音乐" title="开启或关闭音乐"><i data-lucide="music-2"></i></button>
+      <button id="help" aria-label="操作说明" title="操作说明"><i data-lucide="circle-help"></i></button>
+      <button id="full" aria-label="全屏" title="全屏"><i data-lucide="maximize"></i></button>
+    </div>
+  </header>
+  <div id="message" hidden><span>✦</span><p id="wish"></p></div>
+  <div id="tip" role="status"></div>
+  <section id="handPanel" hidden>
+    <video id="video" muted playsinline></video><canvas id="skeleton"></canvas>
+    <small id="handState"></small><div id="debug" hidden></div>
+    <button id="teach">校准手势</button>
+  </section>
+  <div id="pointer" hidden></div>
+  <section id="side">
+    <button id="gallery" class="circle glass" title="散开成画廊" aria-label="切换画廊"><i data-lucide="orbit"></i></button>
+    <button id="heart" class="circle glass" title="比心祝福" aria-label="心形祝福"><i data-lucide="heart"></i></button>
+    <button id="page" class="glass" hidden></button>
+  </section>
+  <div id="bottom">
+    <div id="guide" class="fade"></div>
+    <nav class="glass" id="modes" aria-label="体验模式">
+      <button id="free" class="on"><i data-lucide="compass"></i>自由探索</button>
+      <button id="build"><i data-lucide="wand-sparkles"></i>亲手点亮</button>
+      <button id="show"><i data-lucide="play"></i>自动演示</button>
+    </nav>
+    <section id="building" hidden class="glass bar">
+      <button id="restart" title="重新搭建" aria-label="重新搭建"><i data-lucide="rotate-ccw"></i></button>
+      <button id="advance" class="on"></button>
+      <button id="skip">跳过</button>
+    </section>
+    <section id="showing" hidden class="glass bar">
+      <button id="stop"><i data-lucide="square"></i>接管演示</button><progress id="progress" max="30" value="0"></progress>
+    </section>
+    <section id="viewer" hidden class="glass bar">
+      <button id="prev" title="上一张" aria-label="上一张"><i data-lucide="chevron-left"></i></button>
+      <button id="view"><i data-lucide="layers-2"></i><span>换景</span></button>
+      <button id="flip"><i data-lucide="flip-horizontal-2"></i><span>翻面</span></button>
+      <button id="next" title="下一张" aria-label="下一张"><i data-lucide="chevron-right"></i></button>
+      <button id="close" title="放回树上" aria-label="放回树上"><i data-lucide="x"></i></button>
+    </section>
+  </div>
+  <dialog id="instructions">
+    <form method="dialog"><button aria-label="关闭"><i data-lucide="x"></i></button></form>
+    <h2>摘下一张回忆</h2>
+    <p>拖动旋转圣诞树，点击照片摘卡。点右侧的轨道图标进入画廊，爱心图标展开祝福。滚轮或双指可以缩放。</p>
+    <h3>看闪卡</h3>
+    <p>缓慢向右拖动，越过约 15° 换景。点卡片翻面，快速横划换卡。也可以按 ← → 切换、空格翻面、A / B 换景、Esc 返回。</p>
+    <h3>亲手点亮</h3>
+    <p>跟着底部提示搭建。点金色按钮也能完成每一步。</p>
+    <div id="cameraHelp">
+      <h3>开启手势</h3>
+      <p>保持手掌在取景框里。张掌散开，移动手掌旋转，食指指向卡片稍停，亮起后捏合摘取。双手比心送出祝福。</p>
+      <p>赏卡时移动手掌改变角度，挥手换卡，双手拉开缩放，响指翻面，握拳放回。摄像头画面仅在本机处理。</p>
+      <button id="diagnose">切换手势调试数据</button>
+    </div>
+    <p id="offlineNote" hidden>离线单文件支持鼠标、触屏和键盘。用完整版的本地启动入口或 HTTPS 网页开启摄像头手势。</p>
+  </dialog>
+  <dialog id="training">
+    <form method="dialog"><button aria-label="关闭"><i data-lucide="x"></i></button></form>
+    <h2>校准手势</h2>
+    <p>选一个姿势，倒计时后保持两秒。记录的手部坐标只保存在这个浏览器。</p>
+    <select id="pose"><option value="ground">双手平放</option><option value="grow">双手搭出树尖</option><option value="snow">双掌展开</option><option value="gifts">双手比心</option></select>
+    <button id="record" class="on">录制</button><button id="restore">恢复预设</button>
+    <p id="calibration" role="status"></p>
+  </dialog>
+</main>
+<script type="application/json" id="collection">null</script>
+<script>/*ENGINE*/</script>
+</body></html>

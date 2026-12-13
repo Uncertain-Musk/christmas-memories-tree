@@ -1,0 +1,301 @@
+// Geometry and relief follow the local RuiC player. Share one WebGL context across the deck.
+import * as T from "three";
+import fragmentShader from "./ruic.frag?raw";
+import vertexShader from "./ruic.vert?raw";
+
+export type Print = {
+  caption: string;
+  wish: string;
+  thumb: string;
+  mid: string;
+  bg: string;
+  fg: string;
+  bgB?: string;
+  fgB?: string;
+  focus: [number, number];
+  detail: boolean;
+  foil: number;
+};
+export type Collection = {
+  title: string;
+  wish: string;
+  accent: string;
+  cards: Print[];
+};
+let shape = new T.Shape(),
+  w = 1,
+  h = 1.5,
+  r = 0.105;
+shape.moveTo(-w + r, -h);
+shape.lineTo(w - r, -h);
+shape.quadraticCurveTo(w, -h, w, -h + r);
+shape.lineTo(w, h - r);
+shape.quadraticCurveTo(w, h, w - r, h);
+shape.lineTo(-w + r, h);
+shape.quadraticCurveTo(-w, h, -w, h - r);
+shape.lineTo(-w, -h + r);
+shape.quadraticCurveTo(-w, -h, -w + r, -h);
+let sides = new T.ExtrudeGeometry(shape, {
+  depth: 0.026,
+  bevelEnabled: true,
+  bevelSegments: 3,
+  bevelSize: 0.006,
+  bevelThickness: 0.005,
+  curveSegments: 10,
+});
+sides.translate(0, 0, -0.013);
+
+const plane = new T.ShapeGeometry(shape, 12);
+const edge = new T.MeshStandardMaterial({
+  color: 0xffd693,
+  metalness: 0.6,
+  roughness: 0.24,
+});
+const loader = new T.TextureLoader();
+const tau = Math.PI * 2;
+
+function artwork(draw: (ctx: CanvasRenderingContext2D) => void) {
+  const page = document.createElement("canvas");
+  page.width = 1000;
+  page.height = 1500;
+  draw(page.getContext("2d")!);
+  return new T.CanvasTexture(page);
+}
+function jewel(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  g.beginPath();
+  for (let j = 0; j < 8; j++) {
+    const a = (j * tau) / 8,
+      size = j % 2 ? r * 0.23 : r;
+    g.lineTo(x + Math.cos(a) * size, y + Math.sin(a) * size * 1.45);
+  }
+  g.closePath();
+  g.fill();
+}
+function strokeFrame(g: CanvasRenderingContext2D) {
+  const metal = g.createLinearGradient(0, 160, 1000, 1240);
+  ["#825633", "#fff1b5", "#c58b4c", "#fff7c6", "#bd864c"].forEach((v, i) =>
+    metal.addColorStop(i / 4, v),
+  );
+  g.strokeStyle = g.fillStyle = metal;
+  for (const m of [10, 28]) {
+    g.lineWidth = m === 10 ? 14 : 2;
+    g.beginPath();
+    g.roundRect(m, m, 1000 - 2 * m, 1500 - 2 * m, 50 - m);
+    g.stroke();
+  }
+  for (const x of [59, 941]) for (const y of [61, 1439]) jewel(g, x, y, 13);
+}
+function backArt(print: Print, index: number) {
+  return artwork((g) => {
+    const blue = g.createRadialGradient(490, 550, 10, 500, 700, 850);
+    blue.addColorStop(0, "#193956");
+    blue.addColorStop(1, "#050c21");
+    g.fillStyle = blue;
+    g.fillRect(0, 0, 1000, 1500);
+    strokeFrame(g);
+    g.save();
+    g.translate(500, 554);
+    for (let k = 0; k < 290; k++) {
+      const angle = k * 2.4 + index,
+        r = Math.sqrt(k / 290) * 418;
+      g.globalAlpha = 0.25 + (0.6 * (k % 9)) / 9;
+      jewel(g, r * Math.cos(angle), r * Math.sin(angle), k % 17 ? 2 : 8);
+    }
+    g.globalAlpha = 1;
+    for (let i = 0; i < 6; i++) {
+      g.lineWidth = i === 0 ? 3 : 1.5;
+      g.beginPath();
+      g.ellipse(0, 0, 345, 345 - i * 54, i * 0.71 + index * 0.26, 0, tau);
+      g.stroke();
+    }
+    jewel(g, 0, 0, 90);
+    jewel(g, 345 * Math.cos(index), 345 * Math.sin(index), 21);
+    g.restore();
+    g.textAlign = "center";
+    g.font = '42px "Songti SC",SimSun,serif';
+    const lines: string[] = [];
+    let line = "";
+    for (const char of print.wish) {
+      if (char === "\n" || g.measureText(line + char).width > 785) {
+        lines.push(line);
+        line = "";
+      }
+      if (char !== "\n") line += char;
+    }
+    lines.push(line);
+    const step = Math.min(66, 340 / lines.length);
+    g.font = Math.min(42, step * 0.78) + 'px "Songti SC",SimSun,serif';
+    lines.forEach((s, i) =>
+      g.fillText(s, 500, 1160 + (i - (lines.length - 1) / 2) * step, 830),
+    );
+    g.font = "italic 36px Georgia,serif";
+    g.fillText("Merry Christmas", 500, 1390);
+  });
+}
+const frame = artwork(strokeFrame);
+const sparks = artwork((g) => {
+  g.fillStyle = "#fff1ca";
+  for (let i = 0; i < 34; i++)
+    jewel(
+      g,
+      67 + ((i * 239) % 866),
+      95 + ((i * 147) % 1300),
+      i % 7 === 0 ? 9 : 2,
+    );
+});
+const previewFragment = `
+varying vec2 st;
+uniform sampler2D photo;
+uniform float light, glow, phase;
+void main(){
+  vec2 p=st;
+  float edge=min(min(p.x,1.-p.x),min(p.y,1.-p.y)*1.5);
+  vec3 gold=mix(vec3(.71,.43,.19),vec3(1.,.96,.73),.5+.5*sin(phase+8.*p.y+3.*p.x));
+  vec3 col=texture2D(photo,p).rgb;
+  float band=pow(.5+.5*sin(phase+6.*p.x+3.*p.y),17.);
+  vec3 film=.67+.33*cos(vec3(0.,2.1,4.2)+p.x*6.+phase);
+  col+=film*band*(.045+.15*glow);
+  float rim=1.-smoothstep(.019,.023,edge);
+  rim+=.66*(1.-smoothstep(.003,.006,abs(edge-.041)));
+  col=mix(col,gold+film*.22*band,clamp(rim,0.,1.));
+  gl_FragColor=vec4(col*light+glow*.09,1.);
+}`;
+
+export class HoloCard {
+  group = new T.Group();
+  front: T.Mesh<T.ShapeGeometry, T.ShaderMaterial>;
+  thumb: T.Texture;
+  mid?: T.Texture;
+  ready = false;
+  plates: T.Mesh<T.ShapeGeometry, T.ShaderMaterial>[] = [];
+  private full: T.Texture[] = [];
+  private revision = 0;
+  constructor(
+    readonly print: Print,
+    readonly index: number,
+  ) {
+    this.thumb = loader.load(print.thumb);
+    const mat = new T.ShaderMaterial({
+      vertexShader,
+      fragmentShader: previewFragment,
+      uniforms: {
+        photo: { value: this.thumb },
+        light: { value: 1 },
+        glow: { value: 0 },
+        phase: { value: 0 },
+      },
+    });
+    this.front = new T.Mesh(plane, mat);
+    this.front.position.z = 0.027;
+    this.front.userData.index = index;
+    this.group.add(new T.Mesh(sides, edge), this.front);
+  }
+  preview(near: boolean, brightness: number, glow: number, phase: number) {
+    const u = this.front.material.uniforms;
+    if (near && !this.mid) this.mid = loader.load(this.print.mid);
+    u.photo.value = near && this.mid?.image ? this.mid : this.thumb;
+    u.light.value = brightness;
+    u.glow.value = glow;
+    u.phase.value = phase;
+  }
+  async develop() {
+    const token = ++this.revision;
+    const paths = [this.print.bg, this.print.fg];
+    if (this.print.bgB && this.print.fgB)
+      paths.push(this.print.bgB, this.print.fgB);
+    const assets = await Promise.allSettled(
+      paths.map((path) => loader.loadAsync(path)),
+    );
+    const loaded = assets.flatMap((r) =>
+      r.status === "fulfilled" ? [r.value] : [],
+    );
+    if (token !== this.revision || loaded.length !== paths.length) {
+      loaded.forEach((t) => t.dispose());
+      if (token === this.revision)
+        throw Error("完整图层加载失败，可返回树上再试");
+      return;
+    }
+    const [bg, fg] = loaded,
+      back = backArt(this.print, this.index);
+    this.full = [...loaded, back];
+    const uniforms = {
+      bgA: { value: bg },
+      fgA: { value: fg },
+      bgB: { value: loaded[2] || bg },
+      fgB: { value: loaded[3] || fg },
+      txA: { value: frame },
+      reverseArt: { value: back },
+      fx: { value: sparks },
+      focus: { value: new T.Vector2(...this.print.focus) },
+      eye: { value: new T.Vector2() },
+      shift: { value: 0 },
+      detail: { value: Number(this.print.detail && !this.print.bgB) },
+      depth: { value: 1 },
+      foil: { value: this.print.foil },
+      finish: { value: 0 },
+    };
+    for (const [i, name] of [
+      "background",
+      "subject",
+      "foreground",
+      "frame",
+      "back",
+    ].entries()) {
+      const mat = new T.ShaderMaterial({
+        vertexShader,
+        fragmentShader,
+        uniforms: { ...uniforms, layer: { value: i } },
+        transparent: true,
+        depthWrite: false,
+      });
+      const mesh = new T.Mesh(plane, mat);
+      mesh.name = name;
+      mesh.renderOrder = i + 20;
+      if (i === 4) mesh.rotation.y = Math.PI;
+      this.group.add(mesh);
+      this.plates.push(mesh);
+    }
+    this.front.visible = false;
+    this.ready = true;
+  }
+  relief(
+    yaw: number,
+    tilt: number,
+    blend: number,
+    dist: number,
+    amount: number,
+  ) {
+    if (!this.ready) return;
+    const facing = Math.cos(yaw) * Math.cos(tilt);
+    const gaps = [0, 0.077, 0.09, 0.045, 0];
+    const u = this.plates[0].material.uniforms;
+    u.eye.value.set(Math.sin(yaw) * 1.45, Math.sin(tilt) * 1.45);
+    u.shift.value = blend;
+    for (const [i, mesh] of this.plates.entries()) {
+      const front = i < 4;
+      mesh.visible = facing >= 0 === front;
+      const z = 0.025 + gaps[i] * facing * facing * amount + 0.00024 * i;
+      mesh.position.z = (front ? 1 : -1) * z;
+      mesh.scale.setScalar(1 - (z * this.group.scale.x) / dist);
+    }
+  }
+  release() {
+    this.revision++;
+    for (const mesh of this.plates) {
+      this.group.remove(mesh);
+      mesh.material.dispose();
+    }
+    this.full.forEach((tex) => tex.dispose());
+    this.full = [];
+    this.plates = [];
+    this.front.visible = true;
+    this.ready = false;
+  }
+  dispose() {
+    this.release();
+    this.thumb.dispose();
+    this.mid?.dispose();
+    this.front.material.dispose();
+    this.group.removeFromParent();
+  }
+}

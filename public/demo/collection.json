@@ -1,0 +1,119 @@
+{
+  "title": "星屑藏片",
+  "wish": "愿每一个冬天，都有人陪你看雪。",
+  "cards": [
+    {
+      "caption": "初雪",
+      "wish": "下雪的那一刻，你刚好回头。",
+      "focus": [
+        0.484,
+        0.4093333333333333
+      ],
+      "detail": true,
+      "foil": 0.87,
+      "thumb": "prints/001-thumb.webp",
+      "mid": "prints/001-mid.webp",
+      "bg": "prints/001-bg.webp",
+      "fg": "prints/001-fg.webp"
+    },
+    {
+      "caption": "等雪落下",
+      "wish": "把第一场雪，留给最喜欢冬天的你。",
+      "focus": [
+        0.466,
+        0.406
+      ],
+      "detail": true,
+      "foil": 0.87,
+      "thumb": "prints/002-thumb.webp",
+      "mid": "prints/002-mid.webp",
+      "bg": "prints/002-bg.webp",
+      "fg": "prints/002-fg.webp"
+    },
+    {
+      "caption": "云上来信",
+      "wish": "翻过山顶，天空就近了。",
+      "focus": [
+        0.524,
+        0.3906666666666667
+      ],
+      "detail": true,
+      "foil": 0.87,
+      "thumb": "prints/003-thumb.webp",
+      "mid": "prints/003-mid.webp",
+      "bg": "prints/003-bg.webp",
+      "fg": "prints/003-fg.webp"
+    },
+    {
+      "caption": "灯火相逢",
+      "wish": "灯火明明灭灭，笑声一直都在。",
+      "focus": [
+        0.5,
+        0.42600000000000005
+      ],
+      "detail": true,
+      "foil": 0.87,
+      "thumb": "prints/004-thumb.webp",
+      "mid": "prints/004-mid.webp",
+      "bg": "prints/004-bg.webp",
+      "fg": "prints/004-fg.webp"
+    },
+    {
+      "caption": "松林访客",
+      "wish": "雪地里，有一串轻轻的脚印。",
+      "focus": [
+        0.4125,
+        0.5166666666666666
+      ],
+      "detail": true,
+      "foil": 0.87,
+      "thumb": "prints/005-thumb.webp",
+      "mid": "prints/005-mid.webp",
+      "bg": "prints/005-bg.webp",
+      "fg": "prints/005-fg.webp"
+    },
+    {
+      "caption": "向北的车",
+      "wish": "下一站，去看更远的雪。",
+      "focus": [
+        0.4995,
+        0.4853333333333333
+      ],
+      "detail": true,
+      "foil": 0.87,
+      "thumb": "prints/006-thumb.webp",
+      "mid": "prints/006-mid.webp",
+      "bg": "prints/006-bg.webp",
+      "fg": "prints/006-fg.webp"
+    },
+    {
+      "caption": "山风",
+      "wish": "愿每一阵风都带来好消息。",
+      "focus": [
+        0.509,
+        0.45366666666666666
+      ],
+      "detail": true,
+      "foil": 0.87,
+      "thumb": "prints/007-thumb.webp",
+      "mid": "prints/007-mid.webp",
+      "bg": "prints/007-bg.webp",
+      "fg": "prints/007-fg.webp"
+    },
+    {
+      "caption": "归途",
+      "wish": "总有一盏灯，等你回家。",
+      "focus": [
+        0.5685,
+        0.5086666666666666
+      ],
+      "detail": true,
+      "foil": 0.87,
+      "thumb": "prints/008-thumb.webp",
+      "mid": "prints/008-mid.webp",
+      "bg": "prints/008-bg.webp",
+      "fg": "prints/008-fg.webp"
+    }
+  ],
+  "accent": "#ffd997"
+}

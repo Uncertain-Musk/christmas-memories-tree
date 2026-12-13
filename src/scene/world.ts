@@ -1,0 +1,347 @@
+import * as T from "three";
+import { createOrnaments, mainGroup, updateOrnaments } from "./ornaments.js";
+import { createLights } from "./lights";
+import { HoloCard, type Collection } from "../cards/card";
+import { gallery, heartLine, heartPositions, treeSlot } from "../cards/layout";
+import { Experience, approach, smooth, clamp } from "../interaction/state";
+import { levels } from "../cinematic/show";
+
+export function createWorld(
+  canvas: HTMLCanvasElement,
+  data: Collection,
+  s: Experience,
+  report: (msg: string) => void,
+) {
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    alpha: true,
+    antialias: true,
+    powerPreference: "high-performance",
+  });
+  const scene = new T.Scene(),
+    closeUp = new T.Scene(),
+    display = new T.Scene();
+  renderer.autoClear = false;
+  const camera = new T.PerspectiveCamera(43, 1, 0.1, 160);
+  camera.position.z = 36;
+  camera.updateMatrixWorld();
+  const mobile = matchMedia("(pointer: coarse)").matches;
+  createOrnaments(scene, renderer, mobile, data.accent);
+  const light = createLights(scene, mobile, data.accent);
+  display.environment = closeUp.environment = scene.environment;
+  closeUp.add(new T.AmbientLight(0xfff2dd, 1.45));
+  const line = new T.Line(
+    new T.BufferGeometry(),
+    new T.LineBasicMaterial({ color: 0xffdfa4, transparent: true, opacity: 0 }),
+  );
+  scene.add(line);
+  const ray = new T.Raycaster();
+  let cards: HoloCard[] = [];
+  let page = -1,
+    portrait = false,
+    hearts: T.Vector3[] = [];
+  let ratio = 1,
+    pixelScale = 1,
+    limit = 1,
+    halfHeight = 14;
+  let active: HoloCard | undefined,
+    flight = 0,
+    burst = 0,
+    blend = 0,
+    yaw = 0,
+    tilt = 0,
+    scale = 1;
+  let blur = 0,
+    layout = "tree",
+    frameCost = 16,
+    lastTuning = 0;
+  const focusPoint = new T.Vector3(),
+    projected = new T.Vector3();
+  const buffer = new T.WebGLRenderTarget(1, 1, {
+    generateMipmaps: true,
+    minFilter: T.LinearMipMapLinearFilter,
+  });
+  const screen = new T.Scene(),
+    ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const veil = new T.ShaderMaterial({
+    uniforms: { world: { value: buffer.texture }, strength: { value: 0 } },
+    vertexShader:
+      "varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}",
+    fragmentShader: `uniform sampler2D world;uniform float strength;varying vec2 st;
+      void main(){
+        vec4 c=texture2D(world,st,4.1*strength);
+        for(int i=0;i<12;i++){
+          float a=float(i)*2.4;
+          vec2 offset=vec2(cos(a)*.66,sin(a))*sqrt(float(i)+1.)*.0085;
+          c+=texture2D(world,st+offset*strength,4.1*strength);
+        }
+        c/=13.;
+        gl_FragColor=vec4(c.rgb*(1.-.45*strength),max(c.a,.48*strength));
+        #include <colorspace_fragment>
+      }`,
+    depthTest: false,
+    depthWrite: false,
+  });
+  screen.add(new T.Mesh(new T.PlaneGeometry(2, 2), veil));
+  function resolution() {
+    renderer.setPixelRatio(pixelScale);
+    renderer.setSize(innerWidth, innerHeight, false);
+    buffer.setSize(
+      Math.ceil(canvas.width * 0.7),
+      Math.ceil(canvas.height * 0.7),
+    );
+  }
+  function resize() {
+    ratio = innerWidth / innerHeight;
+    portrait = ratio < 0.87;
+    halfHeight = portrait ? Math.max(16, 8.8 / ratio) : 14.55;
+    if (innerHeight < 560 && !portrait) halfHeight = 17;
+    camera.aspect = ratio;
+    camera.fov = T.MathUtils.radToDeg(2 * Math.atan(halfHeight / 36));
+    camera.updateProjectionMatrix();
+    limit = Math.min(
+      devicePixelRatio,
+      mobile ? 1.6 : 1.8,
+      Math.sqrt(2700000 / (innerWidth * innerHeight)),
+    );
+    pixelScale = limit;
+    resolution();
+    hearts = heartPositions(s.visible, portrait);
+    line.geometry.dispose();
+    line.geometry = new T.BufferGeometry().setFromPoints(heartLine(portrait));
+  }
+  resize();
+  addEventListener("resize", resize);
+  function syncCards() {
+    if (page !== s.page) {
+      cards.forEach((c) => c.dispose());
+      page = s.page;
+      active = undefined;
+      flight = 0;
+      hearts = heartPositions(s.visible, portrait);
+      cards = data.cards.slice(s.first, s.first + s.visible).map((print, i) => {
+        const c = new HoloCard(print, i + s.first);
+        c.group.position.copy(
+          treeSlot(i, s.visible, s.rotation, 0, portrait).p,
+        );
+        scene.add(c.group);
+        return c;
+      });
+    }
+    if (active?.index !== s.selected && s.inspecting) {
+      if (active) {
+        active.release();
+        scene.add(active.group);
+        active.group.position.copy(
+          treeSlot(active.index - s.first, s.visible, s.rotation, 0, portrait)
+            .p,
+        );
+        active.group.scale.setScalar(1);
+      }
+      active = cards[s.selected - s.first];
+      closeUp.add(active.group);
+      active.develop().catch((error) => report(error.message));
+      blend = yaw = tilt = flight = 0;
+      scale = 1;
+    }
+  }
+
+  function pick(x: number, y: number, snap = false) {
+    if (s.inspecting || s.mode === "build") return -1;
+    const pointer = new T.Vector2(x * 2 - 1, 1 - y * 2);
+    ray.setFromCamera(pointer, camera);
+    const candidates = cards.filter((c) => {
+      const p = c.group.position;
+      const silhouette = (1 - (p.y + 8.3) / 18) * 6.5;
+      return (
+        c.group.visible &&
+        (p.z >= -0.9 ||
+          Math.abs(p.x) > silhouette * 0.96 ||
+          s.layout !== "tree")
+      );
+    });
+    const hits = ray.intersectObjects(
+      candidates.map((c) => c.front),
+      false,
+    );
+    if (hits.length) return hits[0].object.userData.index as number;
+    if (!snap) return -1;
+    let nearest = -1,
+      best = 0.075;
+    for (const c of candidates) {
+      projected.copy(c.group.position).project(camera);
+      const d =
+        Math.hypot((projected.x - pointer.x) * ratio, projected.y - pointer.y) *
+        0.5;
+      if (d < best) {
+        nearest = c.index;
+        best = d;
+      }
+    }
+    return nearest;
+  }
+  function animate(now: number, dt: number, elapsed: number) {
+    syncCards();
+    if (elapsed < 0.2) frameCost = approach(frameCost, elapsed * 1000, 1, dt);
+    if (now - lastTuning > 2.2 && !document.hidden) {
+      const target = mobile ? 36 : 21;
+      const newScale = clamp(
+        pixelScale *
+          (frameCost > target * 1.24
+            ? 0.82
+            : frameCost < target * 0.92
+              ? 1.1
+              : 1),
+        Math.min(0.72, limit),
+        limit,
+      );
+      if (Math.abs(newScale - pixelScale) > 0.025) {
+        pixelScale = newScale;
+        resolution();
+      }
+      lastTuning = now;
+    }
+    const l = levels(s, now);
+    const targetBurst = s.layout === "tree" ? 0 : 1;
+    burst = approach(burst, targetBurst, 3.6, dt);
+    const heart = s.layout === "heart";
+    line.material.opacity = approach(
+      line.material.opacity,
+      heart ? 0.65 : 0,
+      5,
+      dt,
+    );
+    line.visible = line.material.opacity > 0.01;
+    mainGroup.rotation.y = s.rotation;
+    mainGroup.scale.set(1, 1, 1);
+    mainGroup.position.y = 0.72;
+    camera.zoom = s.layout === "heart" ? 1 : s.treeZoom;
+    camera.updateProjectionMatrix();
+    updateOrnaments(dt, burst, l.growth, now);
+    light(
+      now,
+      (canvas.height / (halfHeight * 2)) * 36 * s.treeZoom,
+      l.growth,
+      burst,
+      l.decor,
+      l.snow,
+      l.star,
+      l.flash,
+      l.wake,
+    );
+    flight = approach(flight, s.inspecting ? 1 : 0, 5.5, dt);
+    yaw = approach(yaw, s.yaw + (s.back ? Math.PI : 0), 9, dt);
+    tilt = approach(tilt, s.pitch, 8, dt);
+    scale = approach(scale, s.zoom, 8, dt);
+    blend = approach(blend, s.view, 8, dt);
+    if (active && !s.inspecting && flight < 0.007) {
+      active.release();
+      scene.add(active.group);
+      active = undefined;
+    }
+    cards.forEach((card, i) => {
+      const parent = s.layout === "tree" ? scene : display;
+      if (card !== active && card.group.parent !== parent)
+        parent.add(card.group);
+      const hover = card.index === s.hovered;
+      const slot = treeSlot(i, cards.length, s.rotation, now, portrait);
+      const p = slot.p;
+      let size = (portrait ? 0.85 : 1.03) * (hover ? 1.16 : 1);
+      let brightness = slot.light,
+        angle = slot.angle,
+        roll = slot.roll;
+      if (heart) {
+        p.copy(hearts[i]);
+        size = (portrait ? 0.67 : 1.04) * Math.min(1, 9 / cards.length);
+        brightness = 1;
+        angle = roll = 0;
+      } else if (s.layout === "gallery") {
+        p.copy(gallery(i, cards.length, s.orbit, now, hover, portrait));
+        const factor = clamp((p.z + 9) / 18);
+        size =
+          (portrait ? 0.93 : 1.45) *
+          (0.78 + factor * 0.36) *
+          (hover ? 1.12 : 1);
+        brightness = 0.57 + factor * 0.53;
+        angle = p.x * 0.036;
+        roll *= 0.38;
+      }
+      const reveal = smooth(
+        (l.decor - (0.8 * (i + 0.5)) / cards.length) / 0.25,
+      );
+      const selected = card === active;
+      card.group.visible = selected || reveal > 0.005;
+      if (!card.group.visible) return;
+      size *= reveal;
+      card.preview(
+        p.z > -0.55 || selected,
+        brightness,
+        Number(hover),
+        now * 1.5 + i * 3.4,
+      );
+      if (selected) {
+        const z = 24;
+        const available = (halfHeight * (36 - z)) / 36 / s.treeZoom;
+        const fit = Math.min(
+          available * (portrait ? 0.385 : 0.465),
+          available * ratio * 0.79,
+        );
+        focusPoint.set(0, 0.13 * available, z);
+        const flyby = s.mode === "show" && now - s.started < 2.15;
+        if (flyby)
+          focusPoint.x = available * ((now - s.started) / 2.15 - 0.5) * 1.85;
+        p.lerp(focusPoint, flight);
+        p.y += Math.sin(flight * Math.PI) * 1.35;
+        size = T.MathUtils.lerp(size, fit * scale, flight);
+        card.group.rotation.set(
+          tilt * flight,
+          T.MathUtils.lerp(angle, yaw, flight),
+          roll * (1 - flight),
+          "YXZ",
+        );
+        card.group.scale.setScalar(size);
+        card.relief(yaw, tilt, blend, 36 - p.z, flight);
+      } else {
+        card.group.rotation.set(-0.035, angle, roll);
+        card.group.scale.setScalar(size);
+      }
+      const k = selected
+        ? 1
+        : 1 - Math.exp(-dt * (layout === s.layout ? 7 : 4));
+      card.group.position.lerp(p, k);
+    });
+    layout = s.layout;
+    blur = smooth(flight);
+    renderer.setRenderTarget(blur > 0.001 ? buffer : null);
+    renderer.clear();
+    renderer.render(scene, camera);
+    if (display.children.length) {
+      renderer.clearDepth();
+      renderer.render(display, camera);
+    }
+    if (blur > 0.001) {
+      renderer.setRenderTarget(null);
+      renderer.clear();
+      veil.uniforms.strength.value = blur;
+      renderer.render(screen, ortho);
+    }
+    if (active) {
+      renderer.clearDepth();
+      renderer.render(closeUp, camera);
+    }
+  }
+  function positions() {
+    return cards.map((c) => {
+      const p = c.group.position.clone().project(camera);
+      return {
+        index: c.index,
+        x: (1 + p.x) / 2,
+        y: (1 - p.y) / 2,
+        ready: c.ready,
+        visible: c.group.visible,
+        depth: c.group.position.z,
+      };
+    });
+  }
+  return { animate, pick, positions };
+}

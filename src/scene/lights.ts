@@ -1,0 +1,380 @@
+import * as T from "three";
+import { mainGroup } from "./ornaments.js";
+
+const tau = Math.PI * 2;
+const rand = Math.random;
+const polar = (r: number, a: number, y: number) =>
+  new T.Vector3(Math.sin(a) * r, y, Math.cos(a) * r);
+const pointVert = `
+attribute vec3 tint;
+attribute vec3 motion;
+uniform float time, density, growth, burst, ribbon, snow, flash;
+varying vec3 light;
+varying float star;
+void main(){
+  float kind = motion.z;
+  float seed = motion.y;
+  vec3 p = position;
+  float power = 1.;
+  float size = motion.x;
+  float twinkle = .76+.24*sin(time*(.6+fract(seed)*2.)+seed);
+  if(kind<2.5){
+    float h = (p.y+9.)/18.;
+    float sprout = smoothstep(h-.025,h+.085,growth);
+    power = sprout;
+    p.y -= (1.-sprout)*2.;
+    float turn = (1.-sprout)*2.1;
+    p.xz = mat2(cos(turn),-sin(turn),sin(turn),cos(turn))*p.xz;
+    if(kind>1.5) power *= smoothstep(h-.015,h+.075,ribbon);
+    float phi = seed+time*.045;
+    vec3 cloud = normalize(vec3(sin(phi),cos(phi*8.13),cos(phi))) * (9.+17.*fract(seed*.31));
+    p = mix(p,cloud,burst);
+    power *= 1.-burst*.84;
+    float wave = exp(-abs(1.-h-flash)*22.);
+    power *= (1.+wave*3.);
+    size *= 1.+wave;
+  }else if(kind<3.5){
+    p.y = mod(p.y-time*(.38+fract(seed)*1.45)+20.,41.)-20.;
+    p.x += sin(seed+time*.57)*.67;
+    power = snow;
+  }else if(kind<4.5){
+    p.y += .37*sin(time*.21+seed);
+    p.x += .66*cos(time*.18+seed);
+  }else if(kind<5.5){
+    power = (1.-burst)*smoothstep(0.,.8,growth);
+  }
+  vec4 mv = modelViewMatrix*vec4(p,1.);
+  light = tint*power*twinkle;
+  star = float(fract(seed*43.)>.948 && kind!=3.);
+  gl_Position=projectionMatrix*mv;
+  gl_PointSize=clamp(size*density/max(-mv.z,1.),1.1,140.);
+  if (power<.008) gl_Position=vec4(3.,3.,3.,1.);
+}`;
+const pointFrag = `
+varying vec3 light;
+varying float star;
+void main(){
+  vec2 xy=abs(gl_PointCoord*2.-1.);
+  float r=length(xy);
+  if(r>1.)discard;
+  float core=exp(-r*r*62.)+.22*exp(-r*r*7.)+.065*(1.-r);
+  float rays=star*.56*exp(-min(xy.x,xy.y)*57.)*pow(1.-r,2.);
+  gl_FragColor=vec4(light*(core+rays),0.);
+}`;
+
+class Glitter {
+  xyz: number[] = [];
+  tint: number[] = [];
+  motion: number[] = [];
+  add(p: T.Vector3, color: string, size: number, kind: number, brightness = 1) {
+    this.xyz.push(p.x, p.y, p.z);
+    const c = new T.Color(color)
+      .convertLinearToSRGB()
+      .multiplyScalar(brightness);
+    this.tint.push(c.r, c.g, c.b);
+    this.motion.push(size, rand() * 1000, kind);
+  }
+  mount(group: T.Object3D, uniforms: Record<string, T.IUniform>) {
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(this.xyz, 3));
+    g.setAttribute("tint", new T.Float32BufferAttribute(this.tint, 3));
+    g.setAttribute("motion", new T.Float32BufferAttribute(this.motion, 3));
+    const m = new T.ShaderMaterial({
+      uniforms,
+      vertexShader: pointVert,
+      fragmentShader: pointFrag,
+      transparent: true,
+      blending: T.CustomBlending,
+      blendSrc: T.OneFactor,
+      blendDst: T.OneFactor,
+      depthWrite: false,
+    });
+    const points = new T.Points(g, m);
+    points.frustumCulled = false;
+    group.add(points);
+    return points;
+  }
+}
+
+function crystal() {
+  const vertices: number[] = [],
+    colors: number[] = [];
+  const facets = ["#eca750", "#fff4cf", "#b56522", "#fff9d6", "#ffefad"];
+  for (let i = 0; i < 10; i++) {
+    const a = polar(i % 2 ? 0.49 : 1.14, (i * Math.PI) / 5, 0);
+    const b = polar(i % 2 ? 1.14 : 0.49, ((i + 1) * Math.PI) / 5, 0);
+    vertices.push(a.x, a.z, 0, b.x, b.z, 0, 0, 0, 0.52);
+    for (const brightness of [0.64, 0.98, 1.18]) {
+      const c = new T.Color(facets[i % 5]).multiplyScalar(brightness);
+      colors.push(c.r, c.g, c.b);
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+  geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  const mesh = new T.Mesh(
+    geo,
+    new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
+  );
+  mesh.position.y = 10.08;
+  const outline = new T.LineSegments(
+    new T.EdgesGeometry(geo),
+    new T.LineBasicMaterial({ color: 0xffffdc }),
+  );
+  mesh.add(outline);
+  return mesh;
+}
+
+function haloTexture() {
+  const el = document.createElement("canvas");
+  el.width = el.height = 512;
+  const g = el.getContext("2d")!;
+  g.translate(256, 256);
+  const grad = g.createRadialGradient(0, 0, 0, 0, 0, 254);
+  for (const [position, alpha] of [
+    [0, 1],
+    [0.08, 0.85],
+    [0.24, 0.32],
+    [0.5, 0.09],
+    [1, 0],
+  ])
+    grad.addColorStop(position, "rgba(255,191,88," + alpha + ")");
+  g.fillStyle = grad;
+  g.fillRect(-256, -256, 512, 512);
+  for (let i = 0; i < 8; i++) {
+    g.rotate(Math.PI / 4);
+    g.fillStyle = "rgba(255,238,200,.36)";
+    g.beginPath();
+    g.moveTo(-4, 0);
+    g.lineTo(0, i % 2 ? 241 : 122);
+    g.lineTo(4, 0);
+    g.fill();
+  }
+  return new T.CanvasTexture(el);
+}
+
+export function createLights(scene: T.Scene, mobile: boolean, accent: string) {
+  const u = {
+    time: { value: 0 },
+    density: { value: 1 },
+    growth: { value: 1.15 },
+    burst: { value: 0 },
+    ribbon: { value: 1.15 },
+    snow: { value: 1 },
+    flash: { value: -2 },
+  };
+  const fir = new Glitter(),
+    air = new Glitter(),
+    floor = new Glitter();
+  // Whorls of short luminous twigs break up the silhouette of the cone.
+  for (let tier = 0; tier < 19; tier++) {
+    const h = tier / 19;
+    const count = Math.round(58 * (1 - h) + 11);
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * tau + tier * 0.6 + rand() * 0.05;
+      const radius = (6.82 * (1 - h) + 0.26) * (0.81 + rand() * 0.26);
+      const y = h * 17.55 - 8.46 + rand() * 0.59;
+      const n = mobile ? 24 : 38;
+      for (let j = 0; j < n; j++) {
+        const f = rand();
+        const p = polar(
+          radius * (0.34 + f * 0.68),
+          a + (rand() - 0.5) * 0.16,
+          y + (0.85 - f) * 1.08 + rand() * 0.47 + Math.sin(f * 5) * 0.12,
+        );
+        const tip = j % 13 === 0;
+        fir.add(
+          p,
+          tip ? accent : rand() < 0.2 ? "#61b68c" : "#158b71",
+          tip ? 0.18 + rand() * 0.32 : 0.12 + rand() * 0.33,
+          1,
+          tip ? 0.78 : 0.18 + rand() * 0.27,
+        );
+      }
+    }
+  }
+  for (let k = 0; k < 2; k++) {
+    const steps = k ? 760 : 1560;
+    for (let i = 0; i < steps; i++) {
+      const h = i / steps;
+      const a = h * tau * (k ? 3.25 : 4.25) + (k ? 2.8 : 0.35);
+      const r = 7.6 * (1 - h) + 0.41;
+      const p = polar(r, a, h * 17.6 - 8.62);
+      const bulb = i % (k ? 20 : 17) === 0;
+      fir.add(
+        p,
+        k ? "#ffa94c" : "#ffcf75",
+        bulb ? 0.8 : k ? 0.16 : 0.22,
+        2,
+        bulb ? 2.28 : 1.2,
+      );
+      if (!k && i % 2 === 0)
+        fir.add(
+          polar(r + 0.07, a, h * 17.6 - 8.62 - 0.1),
+          accent,
+          0.16,
+          2,
+          0.86,
+        );
+      if (bulb) fir.add(p, "#ffa32f", 2.1, 2, 0.33);
+    }
+  }
+  for (let i = 0; i < (mobile ? 880 : 1900); i++) {
+    const snow = i % 3 === 0;
+    const p = new T.Vector3(
+      (rand() - 0.5) * 84,
+      (rand() - 0.5) * 51,
+      rand() * 43 - 27,
+    );
+    air.add(
+      p,
+      snow ? "#cbe8ff" : rand() > 0.5 ? "#ffe1aa" : "#94badb",
+      (0.1 + rand() ** 4 * 0.48) * (snow ? 1.45 : 1),
+      snow ? 3 : 4,
+      0.22 + rand() * 0.95,
+    );
+  }
+  for (let i = 0; i < 85; i++) {
+    const side = rand() < 0.5 ? -1 : 1;
+    air.add(
+      new T.Vector3(
+        side * (8 + rand() * 20),
+        rand() * 26 - 13,
+        rand() * 12 + 3,
+      ),
+      i % 3 ? "#ffc36c" : "#93e0f9",
+      rand() * 2 + 0.7,
+      4,
+      0.06 + rand() * 0.21,
+    );
+  }
+  for (let i = 0; i < 2700; i++) {
+    const r = rand() ** 1.8 * 15 + 1;
+    floor.add(
+      polar(r, rand() * tau, -9.52 - rand() * 0.12),
+      i % 4 ? accent : "#84e8de",
+      0.05 + rand() * 0.24,
+      5,
+      0.22 + rand() * 0.73,
+    );
+  }
+  // The short, scattered reflection fades with distance below the tree.
+  for (let i = 0; i < fir.xyz.length; i += 21) {
+    const y = fir.xyz[i + 1] + 8.7;
+    if (y > 5.5 || y < 0) continue;
+    const p = new T.Vector3(
+      fir.xyz[i] + (rand() - 0.5) * 0.6,
+      -9.58 - y * 0.87,
+      fir.xyz[i + 2],
+    );
+    floor.add(
+      p,
+      i % 4 ? accent : "#65d7ba",
+      0.66 + rand() * 0.88,
+      5,
+      0.16 * (1 - y / 5.5),
+    );
+  }
+  fir.mount(mainGroup, u);
+  air.mount(scene, u);
+  floor.mount(scene, u);
+  const glow = haloTexture();
+  const star = crystal();
+  const radiant = new T.Sprite(
+    new T.SpriteMaterial({
+      map: glow,
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  radiant.position.set(0, 10.08, 0.61);
+  scene.add(star, radiant);
+  const shimmer = new T.Mesh(
+    new T.PlaneGeometry(16, 10),
+    new T.MeshBasicMaterial({
+      map: glow,
+      color: 0xffab53,
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      opacity: 0.32,
+    }),
+  );
+  shimmer.rotation.x = -Math.PI / 2;
+  shimmer.position.set(0, -9.6, 4.6);
+  scene.add(shimmer);
+  const rings = [0, 1, 2].map(() => {
+    const ring = new T.Mesh(
+      new T.RingGeometry(0.995, 1, 180),
+      new T.MeshBasicMaterial({
+        color: 0xffca7a,
+        side: T.DoubleSide,
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    ring.position.y = -9.47;
+    ring.rotation.x = -Math.PI / 2;
+    scene.add(ring);
+    return ring;
+  });
+  const tail = new T.BufferGeometry();
+  tail.setAttribute(
+    "position",
+    new T.Float32BufferAttribute([-4, 1.4, 0, 0, 0, 0], 3),
+  );
+  tail.setAttribute(
+    "color",
+    new T.Float32BufferAttribute([0, 0, 0, 1, 0.9, 0.66], 3),
+  );
+  const meteor = new T.Line(
+    tail,
+    new T.LineBasicMaterial({
+      transparent: true,
+      vertexColors: true,
+      blending: T.AdditiveBlending,
+    }),
+  );
+  scene.add(meteor);
+  return (
+    time: number,
+    density: number,
+    growth: number,
+    burst: number,
+    ribbon: number,
+    snow: number,
+    light: number,
+    flash: number,
+    wake: number,
+  ) => {
+    u.time.value = time;
+    u.density.value = density;
+    u.growth.value = growth;
+    u.burst.value = burst;
+    u.ribbon.value = ribbon;
+    u.snow.value = snow;
+    u.flash.value = flash;
+    const brightness = light * (1 - burst);
+    radiant.material.opacity = 0.42 + 0.085 * Math.sin(time * 1.42);
+    star.scale.setScalar(brightness * (1 + 0.025 * Math.sin(time * 2)));
+    star.rotation.y = Math.sin(time * 0.9) * 0.27;
+    radiant.scale.setScalar(brightness * (7 + Math.sin(time * 2) * 0.6));
+    shimmer.material.opacity = 0.29 * brightness;
+    const t = time % 10;
+    meteor.visible = t < 1.75;
+    meteor.material.opacity = 0.7 * Math.sin((t / 1.75) * Math.PI);
+    meteor.position.set(-30 + t * 14, 19 - t * 4.9, -12);
+    rings.forEach((ring, i) => {
+      const ripple = Math.min(1, Math.max(0, wake - i * 0.12));
+      ring.material.opacity =
+        ripple *
+        (1 - burst) *
+        (0.39 - i * 0.085 + 0.06 * Math.cos(time * 1.5 + i));
+      ring.scale.setScalar(
+        (7.65 + i * 0.68) * (1 - (1 - ripple) ** 3) +
+          Math.sin(time * 1.1 + i) * 0.12,
+      );
+    });
+  };
+}

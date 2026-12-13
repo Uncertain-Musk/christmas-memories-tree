@@ -1,0 +1,269 @@
+import { Experience, clamp } from "../interaction/state";
+import { startHands, classifyPose } from "./hands.js";
+import { GestureEngine } from "./gestures.js";
+import { PoseLibrary, poseFeatures } from "./poses.js";
+
+type Point = { x: number; y: number };
+type Hand = { landmarks: Point[]; gesture: string; score: number };
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const el = (id: string) => document.getElementById(id)!;
+export function gestures(
+  s: Experience,
+  pick: (x: number, y: number, snap: boolean) => number,
+  notify: (msg: string) => void,
+) {
+  let poses = new PoseLibrary();
+  let recording = 0,
+    samples: ReturnType<typeof poseFeatures>[] = [];
+  const training = el("training") as HTMLDialogElement;
+  const pointer = el("pointer");
+  let last = -10,
+    time = 0,
+    x = 0,
+    span = 0,
+    drift = 0,
+    pinched = false;
+  let lock = -1,
+    since = 0,
+    latch = -1,
+    expiry = 0,
+    hold = "",
+    heldAt = 0,
+    lastAction = -1;
+  let camera: AbortController | undefined;
+  function dispatch(name: string) {
+    if (s.mode === "build") {
+      s.advance(time, name);
+      return;
+    }
+    if (s.mode === "show" || time - lastAction < 0.55) return;
+    if (s.inspecting) {
+      if (name === "snap") s.back = !s.back;
+      else if (name === "wipe") s.next(drift < 0 ? 1 : -1);
+      else if (name === "fist") s.close();
+      else return;
+    } else {
+      if (name === "heart") s.showLayout("heart");
+      else if (name === "fist") s.showLayout("tree");
+      else if (name === "open" && s.layout === "tree") s.showLayout("gallery");
+      else return;
+    }
+    lastAction = time;
+  }
+  const engine = new GestureEngine(dispatch);
+  function reset() {
+    engine.reset();
+    pointer.hidden = true;
+    hold = "";
+    lock = latch = -1;
+    span = 0;
+    pinched = false;
+    s.hovered = -1;
+    last = -10;
+  }
+  function feed(hands: Hand[], now = performance.now() / 1000) {
+    time = now;
+    if (!el("debug").hidden)
+      el("debug").textContent =
+        classifyPose(hands) +
+        " · " +
+        JSON.stringify(engine.debug, (_, v) =>
+          typeof v === "number" ? +v.toFixed(2) : v,
+        );
+    if (training.open) {
+      if (recording) {
+        const elapsed = time - recording;
+        if (elapsed >= 2 && elapsed < 4 && hands.length === 2)
+          samples.push(poseFeatures(hands));
+        el("calibration").textContent =
+          elapsed < 2 ? "准备 " + Math.ceil(2 - elapsed) : "保持双手姿势…";
+        if (elapsed >= 4) {
+          const total =
+            samples.length >= 5
+              ? poses.add((el("pose") as HTMLSelectElement).value, samples)
+              : 0;
+          el("calibration").textContent = total
+            ? "已录入 " + total + " 帧"
+            : "没有看清双手，请重试";
+          recording = 0;
+        }
+      }
+      return;
+    }
+    if (time - last > 0.32 && last > 0) reset();
+    if (!hands.length) {
+      el("handState").textContent = "等待双手入镜";
+      pointer.hidden = true;
+      return;
+    }
+    const h = hands[0],
+      p = h.landmarks,
+      center = p[9],
+      nx = 1 - center.x;
+    const dx = last > 0 ? nx - x : 0;
+    drift = drift * 0.65 + dx;
+    x = nx;
+    last = time;
+    el("handState").textContent =
+      hands.length === 2 ? "双手已识别" : "单手已识别";
+    engine.update(hands, time, hands);
+    const two = hands.length === 2;
+    const learned = two
+      ? poses.match(hands, new Set(["ground", "grow", "snow", "gifts"]))
+      : null;
+    const open = h.gesture === "Open_Palm" && h.score > 0.46;
+    const fist = h.gesture === "Closed_Fist" && h.score > 0.55;
+    let gesture = two
+      ? learned?.ok
+        ? learned.name === "gifts"
+          ? "heart"
+          : learned.name
+        : ""
+      : fist
+        ? "fist"
+        : open
+          ? "open"
+          : "";
+    if (
+      two &&
+      hands.every((v) => v.gesture === "Open_Palm" && v.score > 0.5) &&
+      s.stage === 4
+    )
+      gesture = "snow";
+    if (gesture !== hold) {
+      hold = gesture;
+      heldAt = time;
+    }
+    if (gesture && time - heldAt > 0.34) dispatch(gesture);
+    pointer.hidden = true;
+    if (s.mode !== "free") return;
+    if (s.inspecting) {
+      if (two) {
+        const d = distance(center, hands[1].landmarks[9]);
+        if (span > 0.05) s.zoom = clamp((s.zoom * d) / span, 0.65, 1.8);
+        span = d;
+      } else {
+        span = 0;
+        if (!fist) s.aim((x - 0.5) * 1.8, (center.y - 0.5) * 1.15);
+      }
+      return;
+    }
+    const ratio = distance(p[4], p[8]) / Math.max(distance(p[0], p[9]), 0.025);
+    if (
+      !two &&
+      ratio < 0.36 &&
+      !pinched &&
+      latch >= 0 &&
+      time < expiry &&
+      !fist
+    ) {
+      s.open(latch);
+      pinched = true;
+      latch = -1;
+      lastAction = time;
+      return;
+    }
+    if (ratio > 0.53) pinched = false;
+    const pointing =
+      h.gesture === "Pointing_Up" ||
+      (distance(p[8], p[0]) > distance(p[6], p[0]) * 1.18 && !open && !fist);
+    if (!two && pointing) {
+      const u = clamp(0.5 + (0.5 - p[8].x) * 1.28),
+        v = clamp(0.5 + (p[8].y - 0.5) * 1.24);
+      pointer.hidden = false;
+      pointer.style.left = u * 100 + "%";
+      pointer.style.top = v * 100 + "%";
+      const hit = pick(u, v, true);
+      if (hit !== lock) {
+        lock = hit;
+        since = time;
+      }
+      if (lock >= 0 && time - since > 0.14) {
+        latch = lock;
+        expiry = time + 0.35;
+      }
+      s.idleUntil = time + 0.55;
+    } else {
+      lock = -1;
+      if (!two && open && Math.abs(dx) > 0.005 && Math.abs(dx) < 0.19) {
+        s.rotate(dx * 4);
+        s.velocity = clamp(dx * 15, -1.7, 1.7);
+      }
+    }
+    s.hovered = time < expiry ? latch : lock;
+    pointer.style.background = time < expiry ? "#ffd69388" : "transparent";
+  }
+  function stop() {
+    camera?.abort();
+    camera = undefined;
+    reset();
+    el("handPanel").hidden = true;
+    el("camera").setAttribute("aria-pressed", "false");
+    training.close();
+  }
+  async function toggle() {
+    if (camera) {
+      stop();
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      notify("请在 HTTPS 或本机服务中开启摄像头");
+      return;
+    }
+    camera = new AbortController();
+    const current = camera;
+    el("handPanel").hidden = false;
+    el("camera").setAttribute("aria-pressed", "true");
+    el("handState").textContent = "正在准备手势识别…";
+    const failure = () => {
+      if (camera === current) {
+        stop();
+        notify("手势识别不可用，仍可拖动和点击");
+      }
+    };
+    try {
+      await startHands(
+        el("video"),
+        el("skeleton"),
+        feed,
+        failure,
+        current.signal,
+      );
+    } catch (e) {
+      if (camera !== current) return;
+      stop();
+      notify(
+        e instanceof DOMException && e.name === "NotReadableError"
+          ? "摄像头被占用或无法读取，关闭其他摄像应用后重试"
+          : e instanceof DOMException && e.name === "NotAllowedError"
+            ? "未获得摄像头权限，可用鼠标或触屏继续"
+            : "无法启动摄像头或识别模型，请用鼠标或触屏继续",
+      );
+    }
+  }
+  el("camera").onclick = toggle;
+  el("diagnose").onclick = () => {
+    el("debug").hidden = !el("debug").hidden;
+    notify("手势调试已" + (el("debug").hidden ? "关闭" : "开启"));
+  };
+  el("teach").onclick = () => training.showModal();
+  el("record").onclick = () => {
+    recording = performance.now() / 1000;
+    samples = [];
+    el("calibration").textContent = "准备 2";
+  };
+  el("restore").onclick = () => {
+    try {
+      localStorage.removeItem("starlit-poses-v1");
+    } catch {}
+    poses = new PoseLibrary();
+    recording = 0;
+    el("calibration").textContent = "已恢复预设";
+  };
+  training.onclose = () => {
+    recording = 0;
+    reset();
+  };
+  addEventListener("pagehide", stop);
+  return { feed, stop, reset };
+}
