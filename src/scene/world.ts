@@ -163,7 +163,10 @@ export function createWorld(
       active = cards[s.selected - s.first];
       closeUp.add(active.group);
       active.develop().catch((error) => report(error.message));
-      blend = yaw = tilt = flight = 0;
+      if (s.mode !== "show" && active.midB?.image)
+        s.view = Math.round(active.cycle.value);
+      blend = s.view;
+      yaw = tilt = flight = 0;
       scale = 1;
     }
   }
@@ -367,7 +370,10 @@ export function createWorld(
     followY = approach(followY, s.followY, 14, dt);
     bank = approach(bank, s.roll, 15, dt);
     scale = approach(scale, s.zoom, 8, dt);
-    blend = approach(blend, s.view, 8, dt);
+    if (active && s.inspecting) {
+      blend += clamp(s.view - blend, -dt / 0.98, dt / 0.98);
+      if (active.cycle.value !== s.view) active.cycle.reset(s.view);
+    }
     if (active && !s.inspecting && flight < 0.007) {
       active.release();
       scene.add(active.group);
@@ -472,6 +478,7 @@ export function createWorld(
         return;
       }
       size *= reveal;
+      if (!selected && card.midB?.image) card.cycle.step(dt, reduced.matches);
       card.preview(
         depthOf(p) > -0.55 || selected,
         brightness,
@@ -586,6 +593,7 @@ export function createWorld(
         x: (1 + p.x) / 2,
         y: (1 - p.y) / 2,
         ready: c.ready,
+        viewMix: c === active ? blend : c.cycle.value,
         visible: c.group.visible,
         depth: depthOf(c.group.position),
       };

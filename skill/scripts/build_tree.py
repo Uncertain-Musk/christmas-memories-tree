@@ -16,12 +16,17 @@ SLOT = '<script type="application/json" id="collection">null</script>'
 LAYERS = ("thumb", "mid", "bg", "fg")
 
 
+def layer_keys(card):
+    extra = ("midB","horizon","vista","nearArt","verse","titleA","titleB","subA","subB")
+    return LAYERS + (("bgB","fgB") if card.get("bgB") else ()) + tuple(k for k in extra if card.get(k))
+
+
 def pack(site, output):
     data = json.loads((site / "collection.json").read_text(encoding="utf8"))
     if not data["cards"]:
         raise ValueError("空相册")
     for print_data in data["cards"]:
-        for key in LAYERS + (("bgB", "fgB") if print_data.get("bgB") else ()):
+        for key in layer_keys(print_data):
             path = (site / print_data[key]).resolve()
             if path.suffix != ".webp" or not path.is_relative_to((site / "prints").resolve()):
                 raise ValueError("卡面必须是 prints 内的 WebP 文件")
@@ -72,7 +77,7 @@ def main():
             shutil.copyfile(manifest, site / manifest.name)
             # Only copy named resources. Never zip the source photo directory.
             for card in json.loads(manifest.read_text(encoding="utf8"))["cards"]:
-                for key in LAYERS + (("bgB", "fgB") if card.get("bgB") else ()):
+                for key in layer_keys(card):
                     rel = Path(card[key])
                     path = (args.prepared / rel).resolve()
                     if (rel.is_absolute() or len(rel.parts) != 2 or rel.parts[0] != "prints" or

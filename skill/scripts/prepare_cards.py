@@ -131,7 +131,8 @@ def prepare_collection(paths, site, config, qa):
             plate, subject, meta = prepare(options["second"], options.get("secondFocus"),
                                            options.get("secondBackground"), options.get("secondMask"), keep)
             report["second"] = meta
-            for key, image in (("bgB", plate), ("fgB", subject)):
+            second = Image.alpha_composite(plate.convert("RGBA"), subject).convert("RGB")
+            for key, image in (("bgB", plate), ("fgB", subject), ("midB", second.resize((352,528), Image.Resampling.LANCZOS))):
                 file = folder / f"{prefix}-{key}.webp"
                 save_print(image, file, 93)
                 card[key] = file.relative_to(site).as_posix()

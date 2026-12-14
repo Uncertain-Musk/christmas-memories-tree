@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright
-from build_tree import HTML, FULL, LAYERS
+from build_tree import HTML, FULL, layer_keys
 
 
 def check_files(folder):
@@ -28,7 +28,7 @@ def check_files(folder):
         digest = hashlib.sha256(z.read("models/gesture_recognizer.task")).hexdigest()
         assert digest == "97952348cf6a6a4915c2ea1496b4b37ebabc50cbbf80571435643c455f2b0482"
         for card, external in zip(data["cards"], manifest["cards"]):
-            for key in LAYERS + (("fgB", "bgB") if "fgB" in card else ()):
+            for key in layer_keys(card):
                 raw = base64.b64decode(card[key].split(",", 1)[1], validate=True)
                 assert raw == z.read(external[key])
                 with Image.open(io.BytesIO(raw)) as im:
@@ -87,9 +87,10 @@ def check_page(browser, url, output, mobile=False, offline=False, full_show=Fals
     page.wait_for_function("__starlit.positions().some(p=>p.ready && p.depth>23.9)")
     shot("front")
     if page.locator("#view").is_visible():
+        before=ev("__starlit.state.view")
         click("view")
         shot("foil")
-        assert ev("__starlit.state.view") == 1
+        assert ev("__starlit.state.view") == 1-before
     click("flip")
     shot("back")
     assert ev("__starlit.state.back")

@@ -17,4 +17,6 @@ Google [Gesture Recognizer](https://ai.google.dev/edge/mediapipe/solutions/visio
 
 辅助制卡使用 Python、Pillow、NumPy、SciPy、ONNX Runtime 和 Playwright。可选的抠图模型由用户本机提供或从 [rembg 模型发布页](https://github.com/danielgatis/rembg/releases/tag/v0.0.0) 下载，未将抠图权重放入仓库与成品。模型来源与使用条件见 [BiRefNet](https://github.com/ZhengPeng7/BiRefNet) 和 [U²-Net](https://github.com/xuebinqin/U-2-Net)。
 
+演示闪卡题字使用 Google Fonts 的 Zhi Mang Xing、Allura、Ma Shan Zheng。三款字体均按 SIL OFL 1.1 使用，子集、原始来源、版权声明与许可全文随 public/demo/collection.json 的 typography 字段分发。各场景插画由项目内的绘图脚本生成。
+
 演示闪卡使用经提供者授权公开展示的 16 幅情侣照片图层，见[样片创作记录](docs/样片创作.md)。未使用参考仓库的相片、卡背、音轨或用户私人相册。星云背景由程序实时绘制。仓库保留的两张雪镇远景由 ImageGen 为本项目原创生成，不进入交付包。星轨图案、祝福及传统旋律 Jingle Bells 和 Silent Night 的 Web Audio 八音盒编配由本项目制作。无需第三方音乐服务或音频文件。照片及用户输入不在代码 MIT 许可范围内。

@@ -1,4 +1,5 @@
 // Geometry and relief follow the local RuiC player. Share one WebGL context across the deck.
+import { Cycle, duetShader } from "./duet";
 import * as T from "three";
 import fragmentShader from "./ruic.frag?raw";
 import vertexShader from "./ruic.vert?raw";
@@ -10,6 +11,16 @@ export type Print = {
   mid: string;
   bg: string;
   fg: string;
+  centers?: [number, number];
+  midB?: string;
+  titleA?: string;
+  subA?: string;
+  titleB?: string;
+  subB?: string;
+  horizon?: string;
+  vista?: string;
+  nearArt?: string;
+  verse?: string;
   bgB?: string;
   fgB?: string;
   focus: [number, number];
@@ -181,13 +192,17 @@ void main(){
 }`;
 const previewFragment = `
 varying vec2 st;
-uniform sampler2D photo;
+uniform sampler2D photo, photoB;
+uniform float progress;
+${duetShader}
 uniform float light, glow, phase, gallery, wish;
 void main(){
   vec2 p=st;
   float edge=min(min(p.x,1.-p.x),min(p.y,1.-p.y)*1.5);
   vec3 gold=mix(vec3(.71,.43,.19),vec3(1.,.96,.73),.5+.5*sin(phase+8.*p.y+3.*p.x));
-  vec3 col=texture2D(photo,p).rgb;
+  float t=duet(progress);
+  vec3 col=mix(texture2D(photo,portraitUV(p,t,0.)).rgb,
+    texture2D(photoB,portraitUV(p,t,1.)).rgb, divide(p,t));
   float band=pow(.5+.5*sin(phase+6.*p.x+3.*p.y),17.);
   vec3 film=.67+.33*cos(vec3(0.,2.1,4.2)+p.x*6.+phase);
   float luminance = dot(col,vec3(.21,.72,.07));
@@ -207,6 +222,9 @@ export class HoloCard {
   aura: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
   thumb: T.Texture;
   mid?: T.Texture;
+  midB?: T.Texture;
+  cycle: Cycle;
+  private gaps: number[] = [];
   ready = false;
   plates: T.Mesh<T.ShapeGeometry, T.ShaderMaterial>[] = [];
   private full: T.Texture[] = [];
@@ -215,12 +233,17 @@ export class HoloCard {
     readonly print: Print,
     readonly index: number,
   ) {
+    this.cycle = new Cycle(print.midB ? index : 0);
+    if (print.midB) this.midB = loader.load(print.midB);
     this.thumb = loader.load(print.thumb);
     const mat = new T.ShaderMaterial({
       vertexShader,
       fragmentShader: previewFragment,
       uniforms: {
         photo: { value: this.thumb },
+        centers: { value: new T.Vector2(...(print.centers ?? [0.5, 0.5])) },
+        photoB: { value: this.thumb },
+        progress: { value: 0 },
         light: { value: 1 },
         glow: { value: 0 },
         phase: { value: 0 },
@@ -261,6 +284,8 @@ export class HoloCard {
     const u = this.front.material.uniforms;
     if (near && !this.mid) this.mid = loader.load(this.print.mid);
     u.photo.value = near && this.mid?.image ? this.mid : this.thumb;
+    u.photoB.value = this.midB?.image ? this.midB : u.photo.value;
+    u.progress.value = this.midB?.image ? this.cycle.value : 0;
     u.light.value = brightness;
     u.glow.value = glow;
     u.phase.value = phase;
@@ -274,6 +299,19 @@ export class HoloCard {
     const paths = [this.print.bg, this.print.fg];
     if (this.print.bgB && this.print.fgB)
       paths.push(this.print.bgB, this.print.fgB);
+    const art = [
+      this.print.titleA,
+      this.print.subA,
+      this.print.titleB,
+      this.print.subB,
+      this.print.horizon,
+      this.print.vista,
+      this.print.nearArt,
+      this.print.verse,
+    ];
+    const illustrated =
+      paths.length === 4 && art.every((p): p is string => !!p);
+    if (illustrated) paths.push(...(art as string[]));
     const assets = await Promise.allSettled(
       paths.map((path) => loader.loadAsync(path)),
     );
@@ -287,9 +325,12 @@ export class HoloCard {
       return;
     }
     const [bg, fg] = loaded,
-      back = backArt(this.print, this.index);
-    this.full = [...loaded, back];
+      back = illustrated ? loaded[8] : backArt(this.print, this.index);
+    this.full = illustrated ? loaded : [...loaded, back];
     const uniforms = {
+      centers: this.front.material.uniforms.centers,
+      paired: { value: Number(!!this.print.bgB) },
+      illustrated: { value: Number(illustrated) },
       bgA: { value: bg },
       fgA: { value: fg },
       bgB: { value: loaded[2] || bg },
@@ -301,12 +342,15 @@ export class HoloCard {
       eye: { value: new T.Vector2() },
       shift: { value: 0 },
       detail: {
-        value: this.print.detail && !this.print.bgB ? (this.print.closeup ?? 1) : 0,
+        value:
+          this.print.detail && !this.print.bgB ? (this.print.closeup ?? 1) : 0,
       },
       depth: { value: 1 },
       foil: { value: this.print.foil },
       finish: {
-        value: { pearl: 0, silver: 1, gold: 2, original: 3 }[this.print.finish ?? "pearl"],
+        value: { pearl: 0, silver: 1, gold: 2, original: 3 }[
+          this.print.finish ?? "pearl"
+        ],
       },
       shimmer: { value: 0 },
     };
@@ -316,21 +360,51 @@ export class HoloCard {
       "foreground",
       "frame",
       "back",
+      ...(illustrated
+        ? [
+            "vista",
+            "nearArt",
+            "verse",
+            "backFrame",
+            "titleA",
+            "subA",
+            "titleB",
+            "subB",
+          ]
+        : []),
     ].entries()) {
       const mat = new T.ShaderMaterial({
         vertexShader,
-        fragmentShader,
-        uniforms: { ...uniforms, layer: { value: i } },
+        fragmentShader: fragmentShader.replace("// DUET", duetShader),
+        uniforms: {
+          ...uniforms,
+          clipPlane: { value: new T.Vector2() },
+          layer: { value: i },
+          reverseArt: {
+            value:
+              [
+                back,
+                loaded[9],
+                loaded[10],
+                loaded[11],
+                frame,
+                ...loaded.slice(4, 8),
+              ][i - 4] ?? back,
+          },
+        },
         transparent: true,
         depthWrite: false,
       });
       const mesh = new T.Mesh(plane, mat);
       mesh.name = name;
-      mesh.renderOrder = i + 20;
-      if (i === 4) mesh.rotation.y = Math.PI;
+      mesh.renderOrder = i === 3 || i === 8 ? 40 : i + 20;
+      if (i >= 4 && i <= 8) mesh.rotation.y = Math.PI;
       this.group.add(mesh);
       this.plates.push(mesh);
     }
+    this.gaps = [
+      0, 0.123, 0, 0, 0, 0.073, 0.153, 0.201, 0, 0.185, 0.207, 0.185, 0.207,
+    ];
     this.front.visible = false;
     this.ready = true;
   }
@@ -343,16 +417,20 @@ export class HoloCard {
   ) {
     if (!this.ready) return;
     const facing = Math.cos(yaw) * Math.cos(tilt);
-    const gaps = [0, 0.077, 0.09, 0.045, 0];
+
     const u = this.plates[0].material.uniforms;
     u.eye.value.set(Math.sin(yaw) * 1.45, Math.sin(tilt) * 1.45);
     u.shift.value = blend;
     for (const [i, mesh] of this.plates.entries()) {
-      const front = i < 4;
+      const front = i < 4 || i >= 9;
       mesh.visible = facing >= 0 === front;
-      const z = 0.025 + gaps[i] * facing * facing * amount + 0.00024 * i;
+      const z = 0.025 + this.gaps[i] * facing * facing * amount + 0.00024 * i;
       mesh.position.z = (front ? 1 : -1) * z;
       mesh.scale.setScalar(1 - (z * this.group.scale.x) / dist);
+      mesh.material.uniforms.clipPlane.value.set(
+        (z - 0.025) / mesh.scale.x,
+        mesh.scale.x / (1 - (0.025 * this.group.scale.x) / dist),
+      );
     }
   }
   release() {
@@ -371,6 +449,7 @@ export class HoloCard {
     this.release();
     this.thumb.dispose();
     this.mid?.dispose();
+    this.midB?.dispose();
     this.aura.material.dispose();
     this.front.material.dispose();
     this.group.removeFromParent();
