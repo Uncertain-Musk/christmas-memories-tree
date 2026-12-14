@@ -175,7 +175,11 @@ async function run() {
   };
   click("free", () => {
     free();
-    guide("拖动旋转 · 点击照片摘取闪卡");
+    guide("上下左右拖动环看 · 轻点摘卡");
+  });
+  click("reset", () => {
+    s.resetView();
+    guide("已回到正面");
   });
   click("build", build);
   click("restart", build);
@@ -208,7 +212,9 @@ async function run() {
     span = 0,
     dragged = false,
     yaw = 0,
-    pitch = 0;
+    pitch = 0,
+    startLift = 0,
+    lifting = false;
   function pinch() {
     const [a, b] = [...fingers.values()];
     return Math.max(
@@ -218,8 +224,7 @@ async function run() {
   }
   function zoom(factor: number) {
     if (s.inspecting) s.zoom = clamp(s.zoom * factor, 0.6, 1.85);
-    else if (s.layout !== "heart")
-      s.treeZoom = clamp(s.treeZoom * factor, 0.72, 1.55);
+    else s.treeZoom = clamp(s.treeZoom * factor, 0.72, 1.55);
   }
   const hit = (e: PointerEvent) =>
     world.pick(
@@ -244,6 +249,8 @@ async function run() {
     start = e;
     dragged = taking;
     multi = false;
+    lifting = s.mode === "build" && s.stage === 1;
+    startLift = s.lift;
     yaw = s.yaw;
     pitch = s.pitch;
     s.beginDrag(e.timeStamp / 1000);
@@ -273,12 +280,26 @@ async function run() {
       dy = e.clientY - start.clientY;
     dragged = dragged || Math.hypot(dx, dy) > 6;
     if (!dragged) return;
+    if (lifting) {
+      if (s.stage === 1) {
+        s.lift = clamp(
+          startLift -
+            dy /
+              Math.min(innerHeight * 0.39, Math.max(100, start.clientY - 40)),
+        );
+        if (s.lift >= 1) s.advance(now(), "grow");
+      }
+      return;
+    }
     if (s.inspecting)
-      s.aim(
-        yaw + (dx / Math.min(innerWidth, 750)) * 1.7,
-        pitch + (dy / innerHeight) * 1.2,
+      s.spinCard(
+        yaw + (dx * 5.25) / Math.min(innerWidth, 780),
+        pitch + (dy * 5.25) / Math.min(innerHeight, 780),
       );
     else {
+      if (s.mode === "free")
+        s.elevation +=
+          ((e.clientY - prev.clientY) * 4.45) / Math.min(innerHeight, 900);
       const gain =
         s.layout === "gallery" ? 3.15 : innerWidth < innerHeight ? 2.92 : 4.65;
       s.dragBy(
@@ -347,6 +368,10 @@ async function run() {
       close();
       return;
     }
+    if (e.code === "KeyR" && s.mode === "free") {
+      s.resetView();
+      return;
+    }
     if (e.code === "KeyS" && !e.repeat && s.mode === "free" && !s.inspecting) {
       s.celebrate(now());
       return;
@@ -383,7 +408,8 @@ async function run() {
     key = "",
     phase = "",
     prevCard = -1,
-    prevStage = 0;
+    prevStage = 0,
+    lastLift = -1;
   let lastHint = "",
     hintDue = 0;
   const hintPools = {
@@ -447,6 +473,20 @@ async function run() {
       build = s.mode === "build",
       view = s.inspecting;
     const home = !view && !show && !build;
+    const reset = el("reset");
+    const adjusted = view
+      ? Math.abs(s.pitch) + Math.abs(s.yaw) > 0.45 || s.zoom !== 1
+      : Math.abs(s.elevation) + Math.abs(s.azimuth) > 0.075 || s.treeZoom !== 1;
+    const hidden = show || build || !adjusted;
+    if (reset.hidden !== hidden) reset.hidden = hidden;
+    if (build && s.stage === 1) {
+      const percent = Math.round(s.lift * 100);
+      if (percent !== lastLift) {
+        lastLift = percent;
+        el("advance").style.setProperty("--rise", percent + "%");
+        el("advance").textContent = "2 / 4　上托 " + percent + "%";
+      }
+    }
     if (show) (el("progress") as HTMLProgressElement).value = t - s.started;
     const current = [
       s.mode,
@@ -512,10 +552,12 @@ async function run() {
           s.count +
           (!el("handPanel").hidden
             ? "　移动手掌 · 翻手翻面 · 握拳放回"
-            : "　拖动倾斜 · 轻点翻面 · 横划换卡"),
+            : "　慢拖旋转 · 轻点翻面 · 快划换卡"),
       );
     else if (build) {
       const step = steps[s.stage];
+      el("advance").classList.toggle("rising", s.stage === 1);
+      lastLift = -1;
       el("advance").textContent = step
         ? s.stage + 1 + " / " + steps.length + "　" + step[1]
         : "自由探索";
@@ -523,16 +565,20 @@ async function run() {
         step
           ? s.stage === 0 && el("handPanel").hidden
             ? "开摄像头张掌，或轻点唤醒"
-            : step[2]
+            : s.stage === 1
+              ? el("handPanel").hidden
+                ? "按住画面向上托 · 轻点自动长成"
+                : "慢慢抬高手掌 · 停下就能留住星光"
+              : step[2]
           : "",
         false,
       );
-    } else if (s.layout === "tree") guide("拖动旋转 · 点击照片摘取闪卡");
+    } else if (s.layout === "tree") guide("上下左右拖动环看 · 轻点摘卡");
     else if (s.layout === "gallery")
       guide(
         !el("handPanel").hidden
           ? "食指下点 · 打开最前方的闪卡"
-          : "左右拖动画廊 · 点击照片摘取闪卡",
+          : "左右转动画廊 · 上下改变视角",
       );
     else guide("");
   }

@@ -60,28 +60,37 @@ export class PoseHold {
 export class PalmLift {
   private anchor?: Point;
   private at = -1;
-  private from = 0;
+  private base = 0;
+  private span = 1;
+  private value = 0;
   reset() {
     this.anchor = undefined;
     this.at = -1;
   }
-  update(p: Point[], time: number) {
+  update(p: Point[], time: number, progress = 0) {
     const c = p[9];
     if (
       !this.anchor ||
-      time - this.at > 0.24 ||
+      time - this.at > 0.32 ||
       time < this.at ||
-      Math.abs(c.x - this.anchor.x) > 0.23 ||
-      c.y > this.anchor.y
+      Math.abs(c.x - this.anchor.x) > 0.3
     ) {
       this.anchor = { x: c.x, y: c.y };
-      this.from = time;
+      this.value = this.base = progress;
+      // Freeze calibration until re-entry. Leave room for the fingertips above the palm.
+      const reach = Math.min(0.31, Math.max(0.19, dist(p[0], c) * 1.68));
+      this.span = Math.min(
+        reach,
+        Math.max(0.09, (c.y - 0.18) / Math.max(0.1, 1 - progress)),
+      );
     }
     this.at = time;
-    const height = Math.min(0.104, Math.max(0.062, dist(p[0], c) * 0.56));
-    return time - this.from < 0.075
-      ? 0
-      : Math.max(0, Math.min(1, (this.anchor.y - c.y) / height));
+    const delta = this.anchor.y - c.y;
+    const target = this.base + delta / this.span;
+    if (target < 0) this.anchor.y = c.y + this.base * this.span;
+    if (Math.abs(target - this.value) > 0.018 || target >= 1 || target <= 0)
+      this.value = Math.max(0, Math.min(1, target));
+    return this.value;
   }
 }
 

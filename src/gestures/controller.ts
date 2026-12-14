@@ -144,6 +144,7 @@ export function gestures(
     if (time - last > 0.32 && last > 0) reset();
     const key = s.mode + "/" + s.layout + "/" + s.page + "/" + s.stage;
     if (key !== modeKey) {
+      if (s.stage === 0) lift.reset();
       tap.reset();
       palm.reset();
       lock = latch = -1;
@@ -200,21 +201,33 @@ export function gestures(
     el("handState").textContent =
       hands.length === 2 ? "双手已识别" : "单手已识别";
     const two = hands.length === 2;
-    if (s.mode === "build" && s.stage <= 1 && !two) {
-      const opened =
-        wakePalm(p, h.gesture, h.score) ||
-        poses.match(hands, new Set(["wake"]))?.ok;
+    if (s.mode === "build" && (s.stage === 1 || (s.stage === 0 && !two))) {
+      const opened = two
+        ? hands.every((h) => h.gesture !== "Closed_Fist")
+        : wakePalm(p, h.gesture, h.score) ||
+          poses.match(hands, new Set(["wake"]))?.ok;
       if (!opened) {
         pose.reset();
         lift.reset();
         return;
       }
-      const fraction = lift.update(p, time);
+      // A two-hand peak uses the same height control, independent of hand ordering.
+      const sample = two
+        ? p.map((q, i) => ({
+            x: (q.x + hands[1].landmarks[i].x) / 2,
+            y: (q.y + hands[1].landmarks[i].y) / 2,
+          }))
+        : p;
+      const fraction = lift.update(sample, time, s.lift);
       if (s.stage === 0) {
-        if (pose.update("wake", time, WAKE_HOLD)) dispatch("wake");
+        if (pose.update("wake", time, WAKE_HOLD)) {
+          dispatch("wake");
+          s.lift = fraction;
+        }
       } else {
         el("handState").textContent =
           "向上托起 " + Math.round(fraction * 100) + "%";
+        s.lift = fraction;
         if (fraction >= 1) dispatch("grow");
       }
       return;

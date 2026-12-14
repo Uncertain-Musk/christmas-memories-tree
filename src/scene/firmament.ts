@@ -1,9 +1,10 @@
 import * as T from "three";
+import { winterFlight } from "./winter";
 
 // A single sky for all three scenes. Low frequencies carry the light, high
 // frequencies break it up into filaments. Reuse the same tile at every scale.
 const shared = `
-uniform float time,aspect,gallery,heart,seedSize,spin,phase,returning;
+uniform float time,aspect,gallery,heart,seedSize,spin,phase,returning,impact;
 mat2 turn(float a){float s=sin(a),c=cos(a); return mat2(c,s,-s,c);}
 float tilt(){return mix(.32,1.08,1.-smoothstep(.65,1.38,aspect));}
 float arm(float r){return 1.94*log(.27+r)-1.36+spin+.21*sin(.48*time-2.3*r);}
@@ -49,6 +50,8 @@ void main(){
   winter+=mix(vec3(.026,.135,.15),vec3(.065,.104,.22),smoothstep(-.36,.42,p.x))*
      (.06+billow*.46+mist+.17*filament)*(.48+.93*fold);
   winter+=vec3(.20,.129,.063)*fold*(.4+mist)*halo;
+  float gauze=abs(slope-.58-.17*sin(.31*time+p.x*4.+n.y*3.));
+  winter+=vec3(.055,.22,.24)*exp(-gauze*6.)*(.15+billow)*smoothstep(.1,.68,abs(p.x));
   // A thin plane of light under the branches, falling away into the dark.
   float floorGlow=abs(screen.y+.69+.012*w.y);
   winter+=vec3(.39,.23,.097)*exp(-floorGlow*22.-abs(p.x)*3.)*(.57+vapor);
@@ -86,6 +89,13 @@ void main(){
     float flare=exp(-phase*6.)*(exp(-radius*3.5)+.38*exp(-abs(p.y)*100.-abs(p.x)*1.65));
     color+=mix(vec3(1.,.69,.31),vec3(1.,.27,.21),heart)*
            (flare*1.3+wave*(.37+billow*.38)*(1.-phase));
+    if(impact>.0){
+      float shock=abs(radius-.83*front-.064*n.y);
+      float echo=exp(-shock*28.)+.56*exp(-shock*6.);
+      float corona=exp(-phase*5.)*exp(-radius*2.);
+      color+=vec3(.37,.74,1.)*echo*(.4+billow)*(1.-phase)
+            +vec3(1.,.88,.55)*corona*(1.7+mist);
+    }
   }
   float vignette=1.-.44*smoothstep(.68,1.55,length(screen));
   float grain=texture2D(grains,gl_FragCoord.xy/256.).b-.5;
@@ -107,12 +117,12 @@ void main(){
   float gold=smoothstep(.54,.96,seed);
   tint=mix(vec3(.48,.76,1.),vec3(1.,.78,.47),gold);
   tint*=(.21+.57*peak+.16*seed)*gallery*smoothstep(.04,.37,r);
-  float pulse=sin(phase*3.14159265);
+  float pulse=sin(pow(phase,1.-.32*impact)*3.14159265);
   stretch=0.;
   streak=vec2(1.,0.);
   if(phase<1. && seed>.74){
     // Radial streaks share the dust draw. Only a fraction of grains elongate.
-    float a=seed*571.;
+    float a=seed*571.+impact*(1.-phase)*(.4+.34*r);
     vec2 d=vec2(cos(a),sin(a));
     float travel=mix(phase,1.-phase,returning);
     float reach=(.18+.68*r)*travel*(1.8-travel*.7);
@@ -120,7 +130,7 @@ void main(){
     tint=mix(vec3(1.,.65,.27),vec3(.49,.78,1.),seed>.86?1.:0.)*pulse*(.6+peak);
     tint*=mix(vec3(1.),vec3(1.,.47,.46),heart);
     streak=vec2(d.x,-d.y);
-    stretch=pulse;
+    stretch=pulse*(1.+impact*EXTRA_STRETCH);
   }
   gl_Position=vec4(p,.995,1.);
   gl_PointSize=clamp((.9+seed*seed*1.64+peak*.87)*seedSize,1.,6.)+stretch*(8.+17.*peak)*min(seedSize,1.35);
@@ -148,8 +158,10 @@ export function createFirmament(
     spin: { value: 0 },
     phase: { value: 1 },
     returning: { value: 0 },
+    impact: { value: 0 },
     grains: { value: noise },
   };
+  const winter = winterFlight(scene);
   const sheet = new T.Mesh(
     new T.PlaneGeometry(2, 2),
     new T.ShaderMaterial({
@@ -184,6 +196,7 @@ export function createFirmament(
       depthWrite: false,
       transparent: true,
       blending: T.AdditiveBlending,
+      defines: { EXTRA_STRETCH: mobile ? 0.18 : 0.48 },
       vertexShader: stars,
       fragmentShader: `varying vec3 tint;
       varying vec2 streak;
@@ -241,8 +254,12 @@ export function createFirmament(
     spin: number,
     phase: number,
     returning: boolean,
+    impact: boolean,
+    festive: boolean,
   ) => {
     u.time.value += dt;
+    u.impact.value = +impact;
+    winter(dt, ratio, festive);
     u.aspect.value = ratio;
     u.gallery.value = gallery;
     u.heart.value = heart;

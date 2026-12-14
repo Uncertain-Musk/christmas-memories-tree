@@ -11,6 +11,7 @@
 </head>
 <body>
 <main>
+  <button id="reset" hidden class="glass" title="恢复正视角度和缩放 (R)"><i data-lucide="rotate-ccw"></i>回正</button>
   <canvas id="world" aria-label="全息圣诞树，拖动旋转，选择照片查看闪卡"></canvas>
   <header>
     <div class="wordmark"><i data-lucide="sparkles"></i><div><h1 id="title">圣诞拾光树</h1><em>Christmas Memories Tree</em></div></div>
@@ -32,8 +33,8 @@
   </section>
   <div id="pointer" hidden></div>
   <section id="side">
-    <button id="gallery" class="circle glass" title="散开成画廊" aria-label="切换画廊"><i data-lucide="orbit"></i></button>
-    <button id="heart" class="circle glass" title="比心祝福" aria-label="心形祝福"><i data-lucide="heart"></i></button>
+    <button id="gallery" class="circle glass" title="散开成画廊" aria-label="切换画廊"><i data-lucide="orbit"></i><span>画廊</span></button>
+    <button id="heart" class="circle glass" title="比心祝福" aria-label="心形祝福"><i data-lucide="heart"></i><span>比心</span></button>
     <button id="page" class="glass" hidden></button>
   </section>
   <div id="bottom">
@@ -62,15 +63,15 @@
   <dialog id="instructions">
     <form method="dialog"><button aria-label="关闭"><i data-lucide="x"></i></button></form>
     <h2>摘下一张回忆</h2>
-    <p>拖动旋转圣诞树，点击照片摘卡。点右侧的轨道图标进入画廊，爱心图标展开祝福。滚轮或双指可以缩放。</p>
+    <p>上下左右拖动，360° 环看树、画廊与爱心。点照片摘卡，慢拖查看每一面。滚轮或双指缩放，点「回正」或按 R 恢复视角。</p>
     <h3>看闪卡</h3>
-    <p>缓慢向右拖动，越过约 15° 换景。点卡片翻面，快速横划换卡。也可以按 ← → 切换、空格翻面、A / B 换景、Esc 返回。</p>
+    <p>向右轻转约 15° 换景。点卡片翻面，快速横划换卡。也可以按 ← → 切换、空格翻面、A / B 换景、Esc 返回。</p>
     <h3>星愿花火</h3>
     <p>自由探索时，拇指与中指轻触再快速分开，打个响指。也可以双击画面空白处或按 S。赏卡时响指仍会翻面。</p>
     <h3>冬夜八音盒</h3>
     <p>打开即尝试播放《铃儿响叮当》和《平安夜》。如浏览器拦截自动播放，轻点画面即可。右上角音符可随时暂停或继续。</p>
     <h3>亲手点亮</h3>
-    <p>单手张掌唤醒星光，向上托起手掌让圣诞树和照片一起生长。打响指展开画廊，再双手比心送出祝福。点金色按钮也能完成每一步。</p>
+    <p>在画面下半部张开一只手，慢慢上托。停住手掌，树也停住。也可以按住画面上滑。打响指展开画廊，再双手比心送出祝福。点金色按钮也能完成每一步。</p>
     <div id="cameraHelp">
       <h3>开启手势</h3>
       <p>手机请先点右上角「摄像头」，授权后会加载手势模型。等待时可以继续拖动或点击照片。</p>

@@ -31,8 +31,9 @@ void main(){
     if(growth<1.15){
       float cone=smoothstep(.0,.31,growth-h);
       p.xz*=mix(.12,1.,cone);
-      hue=mix(vec3(1.,.83,.56),hue,cone);
-      power*=1.+1.8*(1.-cone);
+      hue=mix(vec3(.68,.44,.18),hue,cone);
+      power*=mix(.23,1.,cone);
+      size*=mix(.63,1.,cone);
     }
     float turn = (1.-sprout)*2.1;
     p.xz = mat2(cos(turn),-sin(turn),sin(turn),cos(turn))*p.xz;
@@ -92,9 +93,11 @@ void main(){
       power+=sparkle*sprout*(1.-burst)*2.65;
     }
   }else if(kind<3.5){
-    p.y = mod(p.y-time*(.38+fract(seed)*1.45)+20.,41.)-20.;
-    p.x += sin(seed+time*.57)*.67;
-    power = snow;
+    p.y = mod(p.y-time*(.56+fract(seed)*1.91)+20.,41.)-20.;
+    p.x += sin(seed+time*.57)*.76+.9*sin(.47*time+.18*p.y);
+    frost= .48;
+    size=min(size,.59);
+    power = snow*(1.-.56*burst)*(.65+.35*sin(.52*time+seed)*sin(.52*time+seed));
   }else if(kind<4.5){
     p.y += .37*sin(time*.21+seed);
     p.x += .66*cos(time*.18+seed);
@@ -249,11 +252,12 @@ export function createOrrery(scene: T.Scene, accent: string) {
       rail.add(orb);
     }
   }
-  return (time: number, amount: number, portrait: boolean) => {
+  return (time: number, amount: number, portrait: boolean, turn: number) => {
     center.visible = amount > 0.005;
     if (!center.visible) return;
     center.position.y = 0.94 + 0.16 * Math.sin(time * 1.2);
     center.scale.setScalar(amount * (portrait ? 0.77 : 1.03));
+    center.rotation.y = turn;
     gem.rotation.y = 0.57 * Math.sin(time * 0.62);
     gem.rotation.z = 0.12 * Math.sin(time * 0.51);
     bloom.material.opacity = 0.55 + 0.12 * Math.sin(time * 1.7);
@@ -385,8 +389,8 @@ export function createLights(scene: T.Scene, mobile: boolean, accent: string) {
       if (bulb) fir.add(p, "#ffa32f", 2.1, 2, 0.33);
     }
   }
-  for (let i = 0; i < (mobile ? 880 : 1900); i++) {
-    const snow = i % 3 === 0;
+  for (let i = 0; i < (mobile ? 1280 : 2650); i++) {
+    const snow = i % 2 === 0;
     const p = new T.Vector3(
       (rand() - 0.5) * 84,
       (rand() - 0.5) * 51,
@@ -395,7 +399,7 @@ export function createLights(scene: T.Scene, mobile: boolean, accent: string) {
     air.add(
       p,
       snow ? "#cbe8ff" : rand() > 0.5 ? "#ffe1aa" : "#94badb",
-      (0.1 + rand() ** 4 * 0.48) * (snow ? 1.45 : 1),
+      (0.1 + rand() ** 4 * 0.48) * (snow ? 1.72 : 1),
       snow ? 3 : 4,
       0.22 + rand() * 0.95,
     );
@@ -495,24 +499,6 @@ export function createLights(scene: T.Scene, mobile: boolean, accent: string) {
     scene.add(ring);
     return ring;
   });
-  const tail = new T.BufferGeometry();
-  tail.setAttribute(
-    "position",
-    new T.Float32BufferAttribute([-4, 1.4, 0, 0, 0, 0], 3),
-  );
-  tail.setAttribute(
-    "color",
-    new T.Float32BufferAttribute([0, 0, 0, 1, 0.9, 0.66], 3),
-  );
-  const meteor = new T.Line(
-    tail,
-    new T.LineBasicMaterial({
-      transparent: true,
-      vertexColors: true,
-      blending: T.AdditiveBlending,
-    }),
-  );
-  scene.add(meteor);
   return (
     time: number,
     density: number,
@@ -527,6 +513,7 @@ export function createLights(scene: T.Scene, mobile: boolean, accent: string) {
     opening: number,
     awakened: number,
     spinAngle: number,
+    tip: number,
   ) => {
     u.spinAngle.value = spinAngle;
     u.time.value = time;
@@ -538,12 +525,8 @@ export function createLights(scene: T.Scene, mobile: boolean, accent: string) {
     u.flash.value = flash;
     u.gallery.value = gallery;
     const brightness =
-      (light + opening * (1.69 + 0.42 * awakened)) * (1 - burst);
-    star.position.y = radiant.position.y = T.MathUtils.lerp(
-      10.08,
-      0.85 + awakened * 1.42 + 0.22 * Math.sin(time * 1.7),
-      opening,
-    );
+      (light + opening * (1.69 - 0.64 * awakened)) * (1 - burst);
+    star.position.y = radiant.position.y = opening > 0 ? tip : 10.08;
     star.rotation.z =
       opening * (0.18 * Math.sin(time * 1.2) + 1.257 * awakened);
     radiant.material.opacity =
@@ -554,10 +537,6 @@ export function createLights(scene: T.Scene, mobile: boolean, accent: string) {
     star.rotation.y = Math.sin(time * 0.9) * 0.27;
     radiant.scale.setScalar(brightness * (7 + Math.sin(time * 2) * 0.6));
     shimmer.material.opacity = 0.36 * brightness;
-    const t = time % 10;
-    meteor.visible = t < 1.75;
-    meteor.material.opacity = 0.7 * Math.sin((t / 1.75) * Math.PI);
-    meteor.position.set(-30 + t * 14, 19 - t * 4.9, -12);
     rings.forEach((ring, i) => {
       const ripple = Math.min(1, Math.max(0, wake - i * 0.12));
       ring.material.opacity =

@@ -3,7 +3,7 @@ import * as T from "three";
 // An orbital stream and a short wish sequence. The CPU supplies only the clock
 // and layout. Each trail is a set of samples along one trajectory, not a blur.
 const vertex = `
-uniform float clock, age, narrow, gallery, visibility, density, festive, spin, opening, awakened;
+uniform float clock, age, narrow, gallery, visibility, density, festive, spin, opening, awakened, tip;
 attribute vec3 path;
 varying vec3 tint;
 varying float shine;
@@ -38,8 +38,8 @@ void main() {
       vec3 loop=vec3(radius*sin(azimuth),.55+radius*.53*cos(azimuth),radius*.72*cos(azimuth));
       float roll=path.x*1.047+clock*.136;
       loop.xy=mat2(cos(roll),sin(roll),-sin(roll),cos(roll))*loop.xy;
-      loop*=1.+.18*awakened+.04*sin(clock*2.);
-      loop.y+=.85+awakened*1.42;
+      loop*=1.-.48*awakened+.04*sin(clock*2.);
+      loop.y+=tip;
       p=mix(p,loop,opening);
     }
     float head=fract((clock*.165+path.x*.333)-position.x);
@@ -118,6 +118,7 @@ export function stardust(scene: T.Scene, mobile: boolean) {
     spin: { value: 0 },
     opening: { value: 0 },
     awakened: { value: 0 },
+    tip: { value: 0 },
     density: { value: 1 },
   };
   function batch(positions: number[], path: number[], event: boolean) {
@@ -182,8 +183,10 @@ export function stardust(scene: T.Scene, mobile: boolean) {
     spin: number,
     opening: number,
     awakened: number,
+    tip: number,
   ) => {
     uniforms.spin.value = spin;
+    uniforms.tip.value = tip;
     uniforms.opening.value = opening;
     uniforms.awakened.value = awakened;
     uniforms.clock.value = time;

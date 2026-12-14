@@ -30,6 +30,21 @@ export class Experience {
   treeZoom = 1;
   view = 0;
   back = false;
+  lift = 0;
+  elevation = 0;
+  azimuth = 0;
+  resetView() {
+    this.hovered = -1;
+    if (this.inspecting) {
+      this.yaw = this.pitch = 0;
+      this.zoom = 1;
+      this.back = false;
+      this.releaseHand();
+      return;
+    }
+    this.elevation = this.azimuth = this.velocity = 0;
+    this.treeZoom = 1;
+  }
   rotation = 0;
   velocity = 0;
   dragging = false;
@@ -95,6 +110,8 @@ export class Experience {
     this.mode = mode;
     this.layout = "tree";
     this.stage = 0;
+    this.lift = 0;
+    this.resetView();
     this.started = now;
     this.lastStep = now;
     this.rotation = 0;
@@ -115,6 +132,7 @@ export class Experience {
     this.interrupt();
     this.close();
     this.layout = next;
+    this.resetView();
     this.velocity = 0;
     this.heartUntil = 0;
     this.treeZoom = 1;
@@ -131,7 +149,16 @@ export class Experience {
     if (this.yaw > 0.265) this.view = 1;
     if (this.yaw < 0.155) this.view = 0;
   }
+  spinCard(x: number, y: number) {
+    this.yaw = x;
+    this.pitch = y;
+    if (!this.back && Math.cos(x) > 0) {
+      if (Math.sin(x) > 0.265) this.view = 1;
+      if (Math.sin(x) < 0.155) this.view = 0;
+    }
+  }
   switchView() {
+    this.pitch = 0;
     this.back = false;
     this.view = 1 - this.view;
     this.yaw = this.view ? 0.31 : -0.12;
@@ -159,12 +186,14 @@ export class Experience {
     if (this.layout === "gallery")
       this.orbit -= (dx * this.visible) / (2 * Math.PI);
     else if (this.layout === "tree") this.rotation += dx;
+    else this.azimuth += dx;
   }
   advance(now: number, action?: string) {
     if (this.mode !== "build" || this.stage >= steps.length) return false;
     if (action && steps[this.stage][0] !== action) return false;
     this.stage++;
     this.lastStep = now;
+
     if (this.stage === 2) this.idleUntil = now + 0.65;
     if (this.stage === 3) {
       this.layout = "gallery";
@@ -180,8 +209,7 @@ export class Experience {
   }
   tick(now: number, dt: number, reduced: boolean) {
     if (this.heartUntil && now >= this.heartUntil) this.setMode("free", now);
-    if (this.inspecting || this.mode === "show" || this.layout === "heart")
-      return;
+    if (this.inspecting || this.mode === "show") return;
     if (this.dragging) return;
     const decay = Math.exp(-6.4 * dt);
     this.rotate((this.velocity * (1 - decay)) / 6.4);

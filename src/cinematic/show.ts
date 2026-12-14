@@ -44,14 +44,20 @@ export function levels(s: Experience, now: number) {
   if (s.mode === "build") {
     const age = now - s.lastStep;
     // A single rising front carries branches, lights and photographs.
-    const growth = s.stage < 2 ? 0 : s.stage === 2 ? smooth(age / 1.85) : 1;
+    const remaining = (1 - s.lift) * 1.45;
+    const growth =
+      s.stage < 2
+        ? s.lift
+        : s.stage === 2 && remaining > 0
+          ? s.lift + (1 - s.lift) * smooth(age / remaining)
+          : 1;
     return {
       growth: 1.15 * growth,
       decor: 1.12 * growth,
       star: smooth((growth - 0.46) / 0.42),
       snow: 0.34 + 0.66 * growth,
       wake: s.stage === 0 ? 0 : s.stage === 1 ? age : 2,
-      flash: s.stage === 2 ? (age - 1.44) * 1.45 : -2,
+      flash: s.stage === 2 ? (age - remaining) * 1.45 : -2,
     };
   }
   return { growth: 1.15, decor: 1.1, star: 1, snow: 1, wake: 2, flash: -2 };

@@ -30,10 +30,16 @@ with sync_playwright() as p:
         if(s.stage!==1)return false;
         for(const q of p)q.y-=.12;
         feed([h],.21);
+        if(s.stage!==1 || s.lift<.43 || s.lift>.55)return false;
+        const held=s.lift;
+        feed([h],.31);
+        if(s.lift!==held)return false;
+        for(const q of p)q.y-=.15;
+        feed([h],.41);
         if(s.stage!==2)return false;
         h.gesture="None";
-        p[4]={x:.48,y:.31};p[12]={...p[4]};
-        feed([h],2.1);p[4]={x:.64,y:.51};feed([h],2.18);
+        p[4]={x:.48,y:p[9].y-.17};p[12]={...p[4]};
+        feed([h],2.1);p[4]={x:.64,y:p[9].y+.03};feed([h],2.18);
         if(s.stage!==3||s.layout!=='gallery')return false;
         const pair=[-1,1].map(side=>{
             const q=Array.from({length:21},()=>({x:.5+side*.2,y:.52}));

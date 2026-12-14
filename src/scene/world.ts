@@ -33,13 +33,21 @@ export function createWorld(
   const light = createLights(scene, mobile, data.accent);
   const dust = stardust(scene, mobile);
   const jewel = createOrrery(scene, data.accent);
-  let orbitGlow = 0,
-    blessing = 0;
+  let lift = 0;
+  let orbitGlow = 0;
+  let blessing = 0;
   display.environment = closeUp.environment = scene.environment;
   closeUp.add(new T.AmbientLight(0xfff2dd, 1.45));
   const sky = createFirmament(scene, mobile, renderer);
   const heartDust = createHeart(scene, mobile);
   const ray = new T.Raycaster();
+  const orbitTarget = new T.Quaternion(),
+    orbitEuler = new T.Euler(),
+    eye = new T.Vector3();
+  const pivot = new T.Vector3(),
+    offset = new T.Vector3();
+  const depthOf = (p: T.Vector3) => eye.dot(p) - eye.dot(offset);
+  let offAxis = 0;
   let cards: HoloCard[] = [];
   let page = -1,
     portrait = false,
@@ -166,7 +174,8 @@ export function createWorld(
       const silhouette = (1 - (p.y + 8.3) / 18) * 6.5;
       return (
         c.group.visible &&
-        (p.z >= -0.9 ||
+        (offAxis > 0.08 ||
+          p.z >= -0.9 ||
           Math.abs(p.x) > silhouette * 0.96 ||
           s.layout !== "tree")
       );
@@ -213,6 +222,11 @@ export function createWorld(
       lastTuning = now;
     }
     const l = levels(s, now);
+    if (s.mode === "build" && s.stage === 1) {
+      lift = approach(lift, s.lift, 24, dt);
+      l.growth = 1.15 * lift;
+      l.decor = 1.12 * lift;
+    } else lift = 0;
     if (layout !== s.layout) shifted = now;
     const phase = reduced.matches ? 1 : clamp((now - shifted) / 0.94);
     const entering = s.layout === "gallery" && layout !== s.layout;
@@ -225,17 +239,18 @@ export function createWorld(
           dt,
         );
     const orbitSlot = (-galleryTurn * cards.length) / (2 * Math.PI);
-    const seed = s.mode === "build" ? 1 - smooth(l.growth / 1.09) : 0;
+    const seed = s.mode === "build" ? 1 - smooth(l.growth / 1.15) : 0;
     const wake =
       s.mode === "build" && s.stage > 0
         ? s.stage === 1
           ? smooth((now - s.lastStep) / 0.42)
           : 1
         : 0;
+    const tip = 0.85 + wake * (-8.05 + 17.28 * clamp(l.growth / 1.15));
     const targetBurst = s.layout === "tree" ? 0 : 1;
     burst = approach(burst, targetBurst, 3.6, dt);
     orbitGlow = approach(orbitGlow, s.layout === "gallery" ? 1 : 0, 4, dt);
-    jewel(now, orbitGlow, portrait);
+    jewel(now, orbitGlow, portrait, galleryTurn);
     const heart = s.layout === "heart";
 
     mainGroup.rotation.y = approach(
@@ -246,9 +261,22 @@ export function createWorld(
     );
     mainGroup.scale.set(1, 1, 1);
     mainGroup.position.y = 0.72 + 0.105 * Math.sin(now * 1.19) * (1 - burst);
+    orbitTarget.setFromEuler(orbitEuler.set(s.elevation, -s.azimuth, 0, "YXZ"));
+    camera.quaternion.slerp(
+      orbitTarget,
+      1 - Math.exp(-dt * (s.dragging ? 40 : 18)),
+    );
+    eye.set(0, 0, 1).applyQuaternion(camera.quaternion);
+    // Keep the heart's raised centre fixed on screen when turning it over.
+    pivot.set(0, pose.y * blessing, 5 * blessing);
+    offset.copy(pivot).applyQuaternion(camera.quaternion).negate().add(pivot);
+    camera.position.copy(eye).multiplyScalar(36).add(offset);
+    camera.updateMatrixWorld();
+    offAxis = smooth((1 - eye.z) * 4);
+    const kick = s.mode === "build" && s.stage === 3;
     camera.zoom =
-      (heart ? 1 : s.treeZoom) *
-      (1 + 0.085 * Math.sin(phase * 2 * Math.PI) * (1 - phase));
+      s.treeZoom *
+      (1 + (kick ? 0.17 : 0.085) * Math.sin(phase * 2 * Math.PI) * (1 - phase));
     camera.updateProjectionMatrix();
     blessing = approach(blessing, heart ? 1 : 0, 5, dt);
     sky(
@@ -260,6 +288,11 @@ export function createWorld(
       galleryTurn,
       phase,
       s.layout === "tree",
+      kick,
+      s.mode === "free" &&
+        s.layout === "tree" &&
+        !reduced.matches &&
+        !s.inspecting,
     );
     updateOrnaments(
       dt,
@@ -302,6 +335,7 @@ export function createWorld(
       galleryTurn,
       seed,
       wake,
+      tip,
     );
     light(
       now,
@@ -317,10 +351,15 @@ export function createWorld(
       seed,
       wake,
       galleryTurn,
+      tip,
     );
     flight = approach(flight, s.inspecting ? 1 : 0, 5.5, dt);
-    yaw = approach(yaw, s.yaw + (s.back ? Math.PI : 0), 13, dt);
-    tilt = approach(tilt, s.pitch, 14, dt);
+    // Returning a card after several rotations should take the shortest arc.
+    const goalYaw = s.yaw + (s.back ? Math.PI : 0);
+    const nearest = (current: number, goal: number) =>
+      current + Math.round((goal - current) / (Math.PI * 2)) * Math.PI * 2;
+    yaw = approach(nearest(yaw, goalYaw), goalYaw, 13, dt);
+    tilt = approach(nearest(tilt, s.pitch), s.pitch, 14, dt);
     followX = approach(followX, s.followX, 14, dt);
     followY = approach(followY, s.followY, 14, dt);
     bank = approach(bank, s.roll, 15, dt);
@@ -337,7 +376,9 @@ export function createWorld(
     cards.forEach((card, i) => {
       // Render front prints after the luminous dust so no highlights wash over faces.
       const parent =
-        s.layout === "tree" && card.group.position.z < -0.9 ? scene : display;
+        s.layout === "tree" && depthOf(card.group.position) < -0.9
+          ? scene
+          : display;
       if (card !== active && card.group.parent !== parent)
         parent.add(card.group);
       const hover = card.index === s.hovered;
@@ -349,6 +390,7 @@ export function createWorld(
       // Ease hidden prints out behind the trunk instead of leaving half a face in the branches.
       const edge = (1 - (p.y + 8.3) / 18) * 6.5;
       if (s.layout === "tree") {
+        const originalSize = size;
         size *= Math.max(
           smooth((p.z + 2.5) / 2.5),
           smooth((Math.abs(p.x) - edge * 0.89) / 1.36),
@@ -365,6 +407,11 @@ export function createWorld(
             size *= 1 - smooth(-p.z / 2.5) * (1 - smooth((gap - 1.05) / 1.08));
           }
         }
+        size = T.MathUtils.lerp(
+          size,
+          originalSize * (0.8 + 0.2 * smooth((depthOf(p) + 4) / 6)),
+          offAxis,
+        );
       }
       let brightness = slot.light,
         angle = slot.angle,
@@ -388,8 +435,21 @@ export function createWorld(
         angle = Math.sin(sway) * 0.14;
         roll = Math.sin(sway * 0.85) * 0.067;
       } else if (s.layout === "gallery") {
-        p.copy(gallery(i, cards.length, orbitSlot, now, hover, portrait));
-        const factor = clamp((p.z + 9) / 18);
+        const bloom = kick ? (1 - phase) ** 3 : 0;
+        p.copy(
+          gallery(
+            i,
+            cards.length,
+            orbitSlot + bloom * cards.length * 0.18,
+            now,
+            hover,
+            portrait,
+          ),
+        );
+        p.multiplyScalar(
+          1 - 0.85 * bloom + 0.115 * Math.sin(Math.PI * phase) * (kick ? 1 : 0),
+        );
+        const factor = clamp((depthOf(p) + 9) / 18);
         size =
           (portrait ? 1.04 : 1.49) *
           Math.min(1, 9 / cards.length) *
@@ -410,7 +470,7 @@ export function createWorld(
       }
       size *= reveal;
       card.preview(
-        p.z > -0.55 || selected,
+        depthOf(p) > -0.55 || selected,
         brightness,
         Number(hover),
         now * (1.82 + (i % 3) * 0.093) + i * 4.148,
@@ -434,6 +494,7 @@ export function createWorld(
         const flyby = s.mode === "show" && now - s.started < 2.15;
         if (flyby)
           focusPoint.x = available * ((now - s.started) / 2.15 - 0.5) * 1.85;
+        focusPoint.applyQuaternion(camera.quaternion).add(offset);
         p.lerp(focusPoint, flight);
         p.y += Math.sin(flight * Math.PI) * 1.35;
         size = T.MathUtils.lerp(size, fit * scale, flight);
@@ -444,11 +505,12 @@ export function createWorld(
           "YXZ",
         );
         card.group.scale.setScalar(size);
-        card.relief(yaw, tilt, blend, 36 - p.z, flight);
+        card.relief(yaw, tilt, blend, 36 - depthOf(p), flight);
       } else {
         card.group.rotation.set(-0.035, angle, roll);
         card.group.scale.setScalar(size);
       }
+      card.group.quaternion.premultiply(camera.quaternion);
       const k =
         selected || (s.layout === "gallery" && now - shifted > 0.74)
           ? 1
@@ -494,7 +556,7 @@ export function createWorld(
         y: (1 - p.y) / 2,
         ready: c.ready,
         visible: c.group.visible,
-        depth: c.group.position.z,
+        depth: depthOf(c.group.position),
       };
     });
   }
@@ -503,7 +565,8 @@ export function createWorld(
     for (const c of cards) {
       if (
         c.group.visible &&
-        (!nearest || c.group.position.z > nearest.group.position.z)
+        (!nearest ||
+          depthOf(c.group.position) > depthOf(nearest.group.position))
       )
         nearest = c;
     }

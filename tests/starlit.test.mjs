@@ -161,12 +161,18 @@ test("wake is quick and a single rising palm grows tree and cards together", () 
     assert.equal(s.stage, 1);
     assert.equal(lift.update(palm, 1), 0);
     for (const p of palm) p.y -= 0.115;
-    assert.equal(lift.update(palm, 1 + 1 / hz), 1);
-    assert(s.advance(1.2, "grow"));
-    const mid = levels(s, 2.05);
-    assert(
-      mid.growth > 0.3 && mid.decor > 0.3 && mid.growth < 1 && mid.decor < 1,
-    );
+    s.lift = lift.update(palm, 1 + 1 / hz);
+    assert(s.lift > 0.45 && s.lift < 0.55);
+    const mid = levels(s, 1.2);
+    assert.equal(levels(s, 4).growth, mid.growth);
+    assert(mid.decor > 0.45 && mid.decor < 0.65);
+    lift.reset();
+    assert.equal(lift.update(palm, 1.3, s.lift), s.lift);
+    for (const p of palm) p.y -= 0.15;
+    s.lift = lift.update(palm, 1.4, s.lift);
+    assert.equal(s.lift, 1);
+    assert(s.advance(1.4, "grow"));
+    assert.equal(levels(s, 1.4).growth, 1.15);
     assert(!s.advance(2.3, "circle"));
     assert(s.advance(3.2, "snap"));
     assert.equal(s.layout, "gallery");
@@ -195,6 +201,44 @@ test("gallery angle maps front cards, hand and drag to one rotation", () => {
   }
 });
 
+test("a partial lift can lower, hold, then finish by button from that height", () => {
+  const s = new Experience(8);
+  s.setMode("build", 0);
+  s.advance(0.1);
+  const palm = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.61 }));
+  palm[0].y = 0.76;
+  const l = new PalmLift();
+  l.update(palm, 0.1);
+  palm[9].y -= 0.15;
+  const top = l.update(palm, 0.25);
+  palm[9].y += 0.05;
+  s.lift = l.update(palm, 0.35, top);
+  assert(s.lift > 0 && s.lift < top);
+  const g = levels(s, 10).growth;
+  s.advance(10);
+  assert.equal(levels(s, 10).growth, g);
+  assert.equal(levels(s, 12).growth, 1.15);
+  s.setMode("build", 12);
+  assert.equal(s.lift, 0);
+});
+test("centering the selected print keeps the scene viewpoint on return", () => {
+  const s = new Experience(8);
+  s.elevation = 1.2;
+  s.treeZoom = 0.88;
+  s.open(2);
+  s.spinCard(7, 4);
+  assert.equal(s.pitch, 4);
+  assert.equal(s.yaw, 7);
+  s.resetView();
+  assert.equal(s.pitch, 0);
+  assert.equal(s.yaw, 0);
+  s.close();
+  assert.equal(s.elevation, 1.2);
+  assert.equal(s.treeZoom, 0.88);
+  s.resetView();
+  assert.equal(s.elevation, 0);
+  assert.equal(s.treeZoom, 1);
+});
 test("one input per stage, timed blessing and free play", () => {
   const s = new Experience(8);
   s.setMode("build", 0);

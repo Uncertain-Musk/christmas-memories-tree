@@ -59,7 +59,28 @@ with sync_playwright() as pw:
             touch.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
             page.wait_for_timeout(150)
     page.locator("#free").tap()
-    print("Actual two-way touch drags OK",flush=True)
+    def vertical(y,dy):
+        for i in range(7):
+            touch.send("Input.dispatchTouchEvent",{"type":"touchStart" if i==0 else "touchMove",
+                       "touchPoints":[{"x":185,"y":y+dy*i/6}]})
+        touch.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+        page.wait_for_timeout(380)
+    for name in ["tree","gallery","heart"]:
+        if name!="tree":
+            page.locator("#"+name).tap()
+        vertical(510,-145)
+        assert page.evaluate("__starlit.state.elevation<-.6")
+        page.locator("#reset").tap()
+        assert page.evaluate("__starlit.state.elevation===0")
+    page.locator("#build").tap()
+    page.locator("#advance").tap()
+    vertical(610,-159)
+    level=page.evaluate("__starlit.state.lift")
+    assert .42<level<.55,level
+    vertical(600,-195)
+    assert page.evaluate("__starlit.state.stage===2 && __starlit.state.lift===1")
+    page.locator("#skip").tap()
+    print("Touch rotation, reset, incremental lift OK",flush=True)
     page.locator("#share").tap()
     target=urlsplit(page.evaluate("shared.url"))
     assert target.netloc == urlsplit(args.url).netloc and target.path==urlsplit(args.url).path
