@@ -4,7 +4,7 @@
 
 **[打开交互作品](https://uncertain-musk.github.io/christmas-memories-tree/)　·　[观看 30 秒演示](https://uncertain-musk.github.io/christmas-memories-tree/?demo=1)　·　[下载作品与制作 Skill](https://github.com/Uncertain-Musk/christmas-memories-tree/releases/latest)**
 
-[亲手点亮](https://uncertain-musk.github.io/christmas-memories-tree/?build=1&camera=off)　·　[进入星云画廊](https://uncertain-musk.github.io/christmas-memories-tree/?gallery=1&camera=off)　·　[打开比心祝福](https://uncertain-musk.github.io/christmas-memories-tree/?heart=1&camera=off)　·　[看星愿花火](https://uncertain-musk.github.io/christmas-memories-tree/?wish=1&camera=off)
+[亲手点亮](https://uncertain-musk.github.io/christmas-memories-tree/?build=1)　·　[进入星云画廊](https://uncertain-musk.github.io/christmas-memories-tree/?gallery=1)　·　[打开比心祝福](https://uncertain-musk.github.io/christmas-memories-tree/?heart=1)　·　[看星愿花火](https://uncertain-musk.github.io/christmas-memories-tree/?wish=1)
 
 ![圣诞拾光树首屏](docs/tree.jpg)
 
@@ -27,11 +27,11 @@
 | 缩放与换卡 | 双手拉开或靠近，快速横挥 | 滚轮、双指、快速横划、方向键 |
 | 翻面与收回 | 翻手或响指翻面，握拳收回 | 轻点或空格翻面，Esc 返回 |
 
-手机和以触控为主的设备先显示圣诞树，点右上角「摄像头」再授权并加载手势。桌面普通入口会自动请求权限。右上角可随时关闭或重新开启。演示直达页不主动请求相机。本机文件请用支持摄像头的桌面浏览器打开，网页需 HTTPS 或 localhost。响指看指尖轨迹，不读取麦克风。取景窗可以重新录入静态手势，问号内可开关调试数据。拒绝权限、硬件不可用或模型加载失败仍可用触屏和鼠标。详细说明见[手势指南](skill/references/gestures.md)。
+手机和电脑打开互动页时会自动申请摄像头权限，允许后才加载手势识别。是否显示许可弹窗取决于浏览器和已保存的权限。右上角可随时关闭或重新开启。演示直达页不主动请求相机。本机文件请用支持摄像头的桌面浏览器打开，网页需 HTTPS 或 localhost。响指看指尖轨迹，不读取麦克风。取景窗可以重新录入静态手势，问号内可开关调试数据。拒绝权限、硬件不可用或模型加载失败仍可用触屏和鼠标。详细说明见[手势指南](skill/references/gestures.md)。
 
 ## 冬夜八音盒
 
-本地 Web Audio 合成《铃儿响叮当》和《平安夜》，无需联网或外部录音。页面默认尝试播放。若浏览器拦截，请轻点画面。点音符暂停或开启。网址加 ?camera=off 可关闭自动请求相机，?camera=on 可在手机普通入口启用自动请求。
+本地 Web Audio 合成《铃儿响叮当》和《平安夜》，无需联网或外部录音。页面默认尝试播放。若浏览器拦截，请轻点画面。点音符暂停或开启。网址加 ?camera=off 可关闭自动请求相机，?camera=on 可让自动演示直达页也申请摄像头权限。
 
 ## 收集星愿
 
@@ -69,7 +69,7 @@
 
 ## 送给一个人
 
-**分享网页**　[发给朋友的链接](https://uncertain-musk.github.io/christmas-memories-tree/?camera=off)可直接打开。在线版右上角分享键会调起系统分享，不支持时复制地址或显示可复制的链接。演示中分享会保留自动演出。点亮开场、画廊和心形的分享链接分别带上 build=1、gallery=1 和 heart=1。收件人可自行选择是否开启相机。分享的是已部署的网页，私人单文件请直接发送给对方。
+**分享网页**　[发给朋友的链接](https://uncertain-musk.github.io/christmas-memories-tree/)可直接打开。在线版右上角分享键会调起系统分享，不支持时复制地址或显示可复制的链接。演示中分享会保留自动演出。点亮开场、画廊和心形的分享链接分别带上 build=1、gallery=1 和 heart=1。互动分享链接按默认规则申请相机权限，收件人可拒绝并继续手动操作。分享的是已部署的网页，私人单文件请直接发送给对方。
 
 **直接发送**　下载单文件 HTML，用支持 WebGL 2 的现代浏览器直接打开。照片、字体、八音盒、识别模型与 WASM 均已嵌入。桌面 Edge 已验证断网摄像头，受限预览器请改用外部浏览器或在线版。
 

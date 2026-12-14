@@ -107,12 +107,8 @@ async function run() {
   let until = now() + 22;
   const params = new URLSearchParams(location.search);
   s.started = now();
-  const touch = matchMedia("(pointer: coarse)").matches;
-  if (
-    (params.get("camera") === "on" ||
-      (!touch && params.get("camera") !== "off")) &&
-    !params.has("demo")
-  ) {
+  const cameraMode = params.get("camera");
+  if (cameraMode === "on" || (cameraMode !== "off" && !params.has("demo"))) {
     const request = () => {
       if (!document.hidden) {
         document.removeEventListener("visibilitychange", request);
@@ -145,11 +141,10 @@ async function run() {
       until = now() + 22;
     };
   }
-  // Local files have no public address. Strip debug and camera-on flags from shared URLs.
+  // Share the scene only. The recipient's browser handles its own camera permissions.
   if (online) {
     click("share", async () => {
       const link = new URL(location.pathname, location.origin);
-      link.searchParams.set("camera", "off");
       if (s.mode === "show") link.searchParams.set("demo", "1");
       else if (s.mode === "build" && s.layout === "tree")
         link.searchParams.set("build", "1");

@@ -21,9 +21,23 @@ with sync_playwright() as pw:
       Object.defineProperty(navigator,"clipboard",{value:{writeText:async text=>window.copied=text}})
       window.calls=0
       const get=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
-      navigator.mediaDevices.getUserMedia=options=>{window.calls++;return get(options)}
+      navigator.mediaDevices.getUserMedia=options=>{
+        window.calls++;
+        if(options.audio!==false || !options.video)throw Error("Only camera access expected");
+        if(location.search.includes("holdPermission"))
+          return new Promise((_,reject)=>window.denyCamera=()=>reject(new DOMException("Denied","NotAllowedError")));
+        return get(options);
+      }
     """)
-    page.goto(args.url+"?debug&test=private")
+    page.goto(args.url+"?holdPermission")
+    page.wait_for_function("window.calls===1 && !!window.denyCamera")
+    assert page.evaluate("!handPanel.hidden && !video.srcObject")
+    page.evaluate("window.denyCamera()")
+    page.wait_for_function("handPanel.hidden && tip.textContent.includes('权限')")
+    page.locator("#gallery").tap()
+    page.wait_for_function("document.getElementById('gallery').getAttribute('aria-pressed')==='true'")
+    assert page.evaluate("window.calls===1")
+    page.goto(args.url+"?debug&camera=off&test=private")
     page.wait_for_function("window.__starlit?.positions().length===8")
     for width in [320,360,390]:
         page.set_viewport_size({"width":width,"height":844})
@@ -35,7 +49,7 @@ with sync_playwright() as pw:
         }"""), width
     assert page.evaluate("handPanel.hidden && !window.calls")
     assert not any(k in url for url in requests for k in ["/wasm/", "/models/", "vision_bundle"])
-    print("Touch entry and header OK, zero camera/model requests before tap", flush=True)
+    print("Automatic request, denial fallback, camera=off and header OK. No model before consent", flush=True)
     # Check the projected card on the screen, not just the sign of an internal angle.
     touch=page.context.new_cdp_session(page)
     for name in ["tree","gallery"]:
@@ -84,19 +98,19 @@ with sync_playwright() as pw:
     page.locator("#share").tap()
     target=urlsplit(page.evaluate("shared.url"))
     assert target.netloc == urlsplit(args.url).netloc and target.path==urlsplit(args.url).path
-    assert parse_qs(target.query)=={"camera":["off"]}
+    assert parse_qs(target.query)=={}
     page.locator("#gallery").tap()
     page.locator("#share").tap()
-    assert parse_qs(urlsplit(page.evaluate("shared.url")).query)=={"camera":["off"],"gallery":["1"]}
+    assert parse_qs(urlsplit(page.evaluate("shared.url")).query)=={"gallery":["1"]}
     page.locator("#heart").tap()
     page.locator("#share").tap()
-    assert parse_qs(urlsplit(page.evaluate("shared.url")).query)=={"camera":["off"],"heart":["1"]}
+    assert parse_qs(urlsplit(page.evaluate("shared.url")).query)=={"heart":["1"]}
     page.locator("#heart").tap()
     page.evaluate("Object.defineProperty(navigator,'share',{value:undefined})")
     page.locator("#show").tap()
     page.locator("#share").tap()
     page.wait_for_function("!!window.copied")
-    assert parse_qs(urlsplit(page.evaluate("copied")).query)=={"camera":["off"],"demo":["1"]}
+    assert parse_qs(urlsplit(page.evaluate("copied")).query)=={"demo":["1"]}
     page.locator("#stop").tap()
     print("Sharing and copy fallback OK", flush=True)
     # Stop while the model fetch is still pending, then restart.
