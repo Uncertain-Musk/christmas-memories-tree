@@ -24,7 +24,7 @@ import { createWorld } from "./scene/world";
 import { gestures } from "./gestures/controller";
 import { Experience, clamp, steps } from "./interaction/state";
 import { startMusicBox } from "./cinematic/music";
-import { direct } from "./cinematic/show";
+import { direct, showDuration } from "./cinematic/show";
 import type { Collection } from "./cards/card";
 
 const el = (id: string) => document.getElementById(id)!;
@@ -86,6 +86,8 @@ async function run() {
   const canvas = el("world") as HTMLCanvasElement;
   const state = new Experience(data.cards.length),
     s = state;
+  if (data.showCard)
+    s.showCard = data.cards.findIndex((card) => card.caption === data.showCard);
   const world = createWorld(canvas, data, s, notify);
   const music = startMusicBox();
   const stars = wishes(
@@ -534,7 +536,11 @@ async function run() {
         el("advance").textContent = "2 / 4　上托 " + percent + "%";
       }
     }
-    if (show) (el("progress") as HTMLProgressElement).value = t - s.started;
+    if (show) {
+      const bar = el("progress") as HTMLProgressElement;
+      bar.max = showDuration(s);
+      bar.value = t - s.started;
+    }
     const current = [
       s.mode,
       s.layout,
@@ -631,13 +637,22 @@ async function run() {
       );
     else guide("");
   }
-  let sounded = -Infinity;
+  let sounded = -Infinity,
+    cardWait = 0;
   function frame() {
     const t = now(),
       elapsed = t - last,
       dt = Math.min(0.075, elapsed);
     last = t;
-    if (s.mode === "show") direct(s, t);
+    if (s.mode === "show") {
+      // Do not spend the opening on shader compilation or the A shot on network I/O.
+      const frameAge = Math.min(elapsed, t - s.started);
+      if (!s.inspecting) cardWait = 0;
+      const loading = s.inspecting && world.loadingCard() && cardWait < 4;
+      if (loading) cardWait += frameAge;
+      s.started += loading ? frameAge : Math.max(0, frameAge - 0.125);
+      direct(s, t);
+    }
     if (start) s.idleUntil = t + 1.25;
     s.tick(t, dt, reduce.matches);
     if (previewWish && t - s.started > 1.35 && !document.hidden) {

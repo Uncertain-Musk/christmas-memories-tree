@@ -11,7 +11,7 @@ from lettering import build_fonts
 titles = [
     ('樱花小路','Cherry Blossom Lane','回头见你','There You Are'),
     ('冰拿铁','Iced Latte','分你一半','Half for You'),
-    ('再来一局','One More Game','请你吃冰','My Treat'),
+    ('再来一局','One More Game','请你喝奶茶','My Treat'),
     ('落日入海','Into the Sunset','听海','Listen to the Waves'),
     ('花簪','Pink Blossoms','檐下等你','Under the Eaves'),
     ('烛光许愿','Make a Wish','万家灯火','City Lights'),

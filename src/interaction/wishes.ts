@@ -1,4 +1,4 @@
-import { wishContent, WishBook } from "./book";
+import { wishContent, WishBook, heartTiming } from "./book";
 import type { Collection } from "../cards/card";
 import type { Experience } from "./state";
 
@@ -22,7 +22,7 @@ const locations = [
     [0.915, 0.56],
   ],
 ];
-const seconds = 3.55;
+
 export function wishes(
   data: Collection,
   s: Experience,
@@ -35,7 +35,8 @@ export function wishes(
     saved = JSON.parse(localStorage.getItem(key) ?? "[]");
   } catch {}
   const book = new WishBook(wishes.length, threshold, saved);
-  s.finaleSeconds = seconds * finale.length + 1.2;
+  const timing = heartTiming(finale);
+  s.finaleSeconds = timing.seconds;
   const root = el("constellation"),
     crown = el("crown"),
     stanza = el("stanza"),
@@ -316,12 +317,9 @@ export function wishes(
         "px) translate(-50%,-50%)";
     }
     if (s.layout === "heart") {
-      if (heartAt < 0) heartAt = t;
-      const cue =
-        s.mode === "show"
-          ? finale.length - 1
-          : Math.floor(Math.max(0, t - heartAt - 0.64) / seconds) %
-            finale.length;
+      const clock = s.mode === "show" ? t - s.started : t;
+      if (heartAt < 0) heartAt = clock;
+      const cue = timing.cue(clock - heartAt, s.mode === "free");
       if (cue !== line) {
         const p = el("wish");
         p.textContent = finale[cue];

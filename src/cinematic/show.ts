@@ -1,44 +1,49 @@
 import { Experience, smooth } from "../interaction/state.ts";
+
+const heartStart = 16;
+export const showDuration = (s: Experience) =>
+  heartStart + Math.max(12, s.finaleSeconds) + 2;
+
 export function direct(s: Experience, now: number) {
   const t = now - s.started;
-  if (t >= 30) {
+  const end = showDuration(s);
+  if (t >= end) {
     s.setMode("free", now);
     return;
   }
   const ease = (at: number, d: number) => smooth((t - at) / d);
-  s.rotation = 1.2 * ease(0, 6) + 3.2 * ease(6, 7) + 0.8 * ease(23, 7);
-  s.treeZoom =
-    1.13 -
-    0.21 * ease(2, 5) +
-    0.2 * ease(7, 4) +
-    0.28 * ease(12, 3) -
-    0.4 * ease(15, 2);
-  s.layout = t < 12 ? "tree" : t < 23 ? "gallery" : t < 27 ? "heart" : "tree";
-  s.orbit = 3.6 * ease(12, 5);
-  if (t < 2.15) {
-    if (s.selected !== s.first) s.open(s.first);
-    s.aim(0.43 - 0.93 * ease(0, 2.15), -0.16);
-    s.zoom = 1.6 - 0.72 * ease(0, 2.15);
-  } else if (t >= 17 && t < 22.65) {
-    const pick = s.first + Math.min(s.visible - 1, 1);
+  s.rotation = 1.2 * ease(0, 4) + 3.2 * ease(4, 5) + 0.8 * ease(end - 2, 2);
+  s.treeZoom = 1.13 - 0.21 * ease(0, 4) + 0.08 * ease(4, 2);
+  s.layout =
+    t < 6
+      ? "tree"
+      : t < heartStart
+        ? "gallery"
+        : t < end - 2
+          ? "heart"
+          : "tree";
+  s.orbit = 3.6 * ease(6, 3.25);
+  if (t >= 9.25 && t < 15.45) {
+    const pick =
+      s.showCard >= 0 ? s.showCard : s.first + Math.min(s.visible - 1, 1);
     if (s.selected !== pick) s.open(pick);
     s.aim(
-      -0.12 + 0.5 * ease(17.4, 1.7) - 0.38 * ease(19.2, 1),
-      0.14 * Math.sin(t * 2),
+      -0.13 + 0.34 * ease(10.55, 0.85) - 0.3 * ease(13.1, 1.55),
+      0.085 * Math.sin(t * 2),
     );
-    s.back = t >= 20.25 && t < 22.05;
+    s.back = t >= 12.75 && t < 15.1;
   } else if (s.inspecting) s.close();
 }
 export function levels(s: Experience, now: number) {
   const t = now - s.started;
   if (s.mode === "show") {
     return {
-      growth: 1.15 * smooth((t - 2.6) / 3.5),
-      decor: 1.1 * smooth((t - 4.4) / 2.35),
-      star: smooth((t - 6.1) / 0.65),
+      growth: 1.15 * smooth(t / 3.5),
+      decor: 1.12 * smooth(t / 3.5),
+      star: smooth((t - 3.5) / 0.65),
       snow: 1,
       wake: t,
-      flash: (t - 6.45) * 0.92,
+      flash: (t - 3.85) * 0.92,
     };
   }
   if (s.mode === "build") {

@@ -85,6 +85,11 @@ def prepare_collection(paths, site, config, qa):
         "wish": config.get("wish") or DEFAULT_WISH,
         "cards": [],
     }
+    if "showCard" in config:
+        name = config["showCard"]
+        if not isinstance(name,str) or not name.strip() or not any(card.get("caption")==name for card in settings):
+            raise ValueError("showCard 需对应一张卡的 caption")
+        collection["showCard"] = name
     for key,minimum,maximum in (("wishes",1,100),("finale",3,5)):
         if key in config:
             lines=config[key]

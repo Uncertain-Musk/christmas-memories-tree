@@ -21,7 +21,7 @@ def check_files(folder):
         assert z.testzip() is None
         manifest = json.loads(z.read("collection.json"))
         assert len(manifest["cards"]) == len(data["cards"])
-        for key in ("wishes","finale","unlockAfter","letter"):
+        for key in ("wishes","finale","unlockAfter","letter","showCard"):
             assert data.get(key)==manifest.get(key)
         for file in ["index.html", "vision_bundle.mjs", "launch.py", "启动.cmd", "wasm/vision_wasm_internal.wasm"]:
             assert z.getinfo(file).file_size
@@ -123,7 +123,8 @@ def check_page(browser, url, output, mobile=False, offline=False, full_show=Fals
     click("show")
     page.wait_for_function("__starlit.state.mode==='show'")
     if full_show:
-        page.wait_for_function("__starlit.state.mode==='free'", timeout=41000)
+        duration = page.locator("#progress").evaluate("e=>e.max")
+        page.wait_for_function("__starlit.state.mode==='free'", timeout=int((duration+20)*1000))
         assert ev("__starlit.state.layout==='tree' && !__starlit.state.inspecting")
     else:
         click("stop")
@@ -138,7 +139,7 @@ def main():
     parser.add_argument("folder", type=Path)
     parser.add_argument("--url", help="Check an HTTP build instead of the offline file")
     parser.add_argument("--channel", default=None, help="msedge or chrome, default Playwright Chromium")
-    parser.add_argument("--show", action="store_true", help="Run entire 30 s performance")
+    parser.add_argument("--show", action="store_true", help="Run the full performance")
     args = parser.parse_args()
     folder = args.folder.resolve()
     folder.mkdir(parents=True, exist_ok=True)

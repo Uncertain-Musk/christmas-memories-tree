@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { WishBook, wishContent } from "../src/interaction/book.ts";
+import { WishBook, wishContent, heartTiming } from "../src/interaction/book.ts";
 test("star memories are unique and bad local data cannot unlock a letter", () => {
   const b = new WishBook(24, 5, [2, 1, 1, 24, -1, "4", null, 1.5]);
   assert.equal(b.read.size, 2);
@@ -54,7 +54,7 @@ import {
   treeSlot,
   gallery,
 } from "../src/cards/layout.ts";
-import { direct, levels } from "../src/cinematic/show.ts";
+import { direct, levels, showDuration } from "../src/cinematic/show.ts";
 import { GestureEngine } from "../src/gestures/gestures.js";
 
 test("the filled heart and its clockwise orbit keep their proportions in both orientations", () => {
@@ -280,21 +280,55 @@ test("one input per stage, timed blessing and free play", () => {
   assert.equal(s.mode, "free");
   assert.equal(s.layout, "tree");
 });
+test("long heart messages extend the performance and stay on the final line", () => {
+  const s = new Experience(1);
+  const timing = heartTiming([
+    "想和你说",
+    "就算这局打成了平手，我也想请你喝奶茶，再陪你慢慢走回家。",
+    "圣诞快乐。",
+  ]);
+  s.finaleSeconds = timing.seconds;
+  s.setMode("show", 0);
+  direct(s, 10);
+  assert.equal(s.selected, 0);
+  assert(showDuration(s) > 30);
+  direct(s, showDuration(s) - 2.1);
+  assert.equal(s.layout, "heart");
+  assert.equal(timing.cue(timing.seconds - 0.1, false), 2);
+  assert.equal(timing.cue(timing.seconds - 0.1, true), 0);
+});
 test("show cue sheet, lens hysteresis, interrupt and release", () => {
-  const s = new Experience(3);
+  const demo = JSON.parse(readFileSync("public/demo/collection.json", "utf8"));
+  const s = new Experience(demo.cards.length);
+  s.showCard = demo.cards.findIndex((c) => c.caption === demo.showCard);
+  assert.equal(demo.cards[s.showCard].caption, "古宫长廊");
   s.setMode("show", 0);
   direct(s, 1);
-  assert.equal(s.selected, 0);
-  direct(s, 5);
-  assert(!s.inspecting);
-  direct(s, 13);
+  assert(!s.inspecting && levels(s, 1).growth > 0 && levels(s, 1).growth < 1);
+  direct(s, 7);
   assert.equal(s.layout, "gallery");
-  direct(s, 19.1);
+  direct(s, 10);
+  assert.equal(s.selected, s.showCard);
+  assert.equal(s.view, 0);
+  direct(s, 12);
   assert.equal(s.view, 1);
-  direct(s, 21);
+  direct(s, 14);
   assert(s.back);
-  direct(s, 24);
-  assert.equal(s.layout, "heart");
+  const timing = heartTiming(demo.finale);
+  s.finaleSeconds = timing.seconds;
+  assert.equal(showDuration(s), 30);
+  for (const [offset, expected] of [
+    [0, 0],
+    [5, 1],
+    [9, 2],
+    [11.9, 2],
+  ]) {
+    direct(s, 16 + offset);
+    assert.equal(s.layout, "heart");
+    assert.equal(timing.cue(offset, false), expected);
+  }
+  direct(s, 28.5);
+  assert.equal(s.layout, "tree");
   direct(s, 30);
   assert.equal(s.mode, "free");
   s.setMode("show", 31);

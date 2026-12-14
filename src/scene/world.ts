@@ -524,9 +524,6 @@ export function createWorld(
           (bottomInset - topInset) * available + followY * roomY,
           z,
         );
-        const flyby = s.mode === "show" && now - s.started < 2.15;
-        if (flyby)
-          focusPoint.x = available * ((now - s.started) / 2.15 - 0.5) * 1.85;
         focusPoint.applyQuaternion(camera.quaternion).add(offset);
         p.lerp(focusPoint, flight);
         p.y += Math.sin(flight * Math.PI) * 1.35;
@@ -619,6 +616,7 @@ export function createWorld(
     positions,
     frontmost,
     crown,
+    loadingCard: () => !!active && !active.ready,
     galleryTurn: () => galleryTurn,
   };
 }

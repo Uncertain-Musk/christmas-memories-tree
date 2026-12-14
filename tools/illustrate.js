@@ -411,12 +411,14 @@ async function illustrate(i, c, fonts) {
     save(k ? "subB" : "subA");
   }
   const lines = c.wish.split("\n");
+  // Keep multi-line notes centered in the open sky above the illustration.
+  const spacing = Math.min(102, 344 / Math.max(1, lines.length - 1));
   lines.forEach((s, j) =>
     words(
       s,
       "mashanzheng",
       Math.min(68, Math.floor(830 / Math.max(...lines.map((l) => l.length)))),
-      330 + j * 102,
+      381 + (j - (lines.length - 1) / 2) * spacing,
       milk,
       1,
     ),

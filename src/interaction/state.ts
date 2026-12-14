@@ -80,6 +80,7 @@ export class Experience {
   lastStep = 0;
   heartUntil = 0;
   finaleSeconds = 8.2;
+  showCard = -1;
   wishAt = -Infinity;
   celebrate(now: number) {
     if (this.mode !== "free" || this.inspecting || now - this.wishAt < 4.8)
@@ -110,6 +111,8 @@ export class Experience {
   setMode(mode: Mode, now: number) {
     this.close();
     this.mode = mode;
+    if (mode === "show" && this.showCard >= 0)
+      this.page = Math.floor(this.showCard / this.groupSize);
     this.layout = "tree";
     this.stage = 0;
     this.lift = 0;

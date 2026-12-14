@@ -31,6 +31,23 @@ const winter = [
   "愿普通的星期三，也有值得庆祝的小事。",
   "愿来年拆礼物时，你已经拥有了今天许下的心愿。",
 ];
+// Leave room for the heart to form, then give longer sentences more reading time.
+export function heartTiming(lines: string[]) {
+  let duration = 0;
+  const starts = lines.map((text) => {
+    const at = duration;
+    duration += Math.max(3.55, Array.from(text.trim()).length * 0.25 + 0.75);
+    return at;
+  });
+  return {
+    seconds: duration + 1.2,
+    cue(elapsed: number, loop: boolean) {
+      const time = Math.max(0, elapsed - 0.64);
+      const position = loop ? time % duration : time;
+      return starts.filter((start) => position >= start).length - 1;
+    },
+  };
+}
 export function wishContent(
   data: WishSettings & {
     wish: string;

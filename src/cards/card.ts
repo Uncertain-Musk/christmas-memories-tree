@@ -32,6 +32,7 @@ export type Collection = import("../interaction/book").WishSettings & {
   title: string;
   wish: string;
   accent: string;
+  showCard?: string;
   cards: Print[];
 };
 let shape = new T.Shape(),
