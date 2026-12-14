@@ -78,6 +78,7 @@ export class Experience {
   started = 0;
   lastStep = 0;
   heartUntil = 0;
+  finaleSeconds = 8.2;
   wishAt = -Infinity;
   celebrate(now: number) {
     if (this.mode !== "free" || this.inspecting || now - this.wishAt < 4.8)
@@ -203,7 +204,7 @@ export class Experience {
     }
     if (this.stage === steps.length) {
       this.layout = "heart";
-      this.heartUntil = now + 8.2;
+      this.heartUntil = now + this.finaleSeconds;
     }
     return true;
   }

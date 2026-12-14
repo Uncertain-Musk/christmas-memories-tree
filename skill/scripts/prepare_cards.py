@@ -24,6 +24,21 @@ def prepare_collection(paths, site, config, qa):
         "wish": config.get("wish") or DEFAULT_WISH,
         "cards": [],
     }
+    for key,minimum,maximum in (("wishes",1,100),("finale",3,5)):
+        if key in config:
+            lines=config[key]
+            if not isinstance(lines,list) or not minimum<=len(lines)<=maximum or not all(isinstance(t,str) and t.strip() for t in lines):
+                raise ValueError(f"{key} 需要 {minimum} 至 {maximum} 条非空文字")
+            collection[key]=lines
+    if "letter" in config:
+        if not isinstance(config["letter"],str) or not config["letter"].strip():
+            raise ValueError("letter 需要非空文字")
+        collection["letter"]=config["letter"]
+    if "unlockAfter" in config:
+        n=config["unlockAfter"]
+        if type(n) is not int or not 1<=n<=len(collection.get("wishes",range(24))):
+            raise ValueError("unlockAfter 必须在 1 和星愿总数之间")
+        collection["unlockAfter"]=n
     reports = []
     warmth = []
     for index, path in enumerate(paths):

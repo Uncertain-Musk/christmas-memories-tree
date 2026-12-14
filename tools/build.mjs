@@ -54,7 +54,7 @@ await writeFile(
     `<meta property="og:title" content="圣诞拾光树 · Christmas Memories Tree">
 <meta property="og:description" content="在流动的星云下，亲手点亮一棵藏着回忆的树。">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://uncertain-musk.github.io/christmas-memories-tree/preview.jpg?v=18">
+<meta property="og:image" content="https://uncertain-musk.github.io/christmas-memories-tree/preview.jpg?v=19">
 <meta name="twitter:card" content="summary_large_image">
 </head>`,
   ),

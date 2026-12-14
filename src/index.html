@@ -13,6 +13,19 @@
 <main>
   <button id="reset" hidden class="glass" title="恢复正视角度和缩放 (R)"><i data-lucide="rotate-ccw"></i>回正</button>
   <canvas id="world" aria-label="全息圣诞树，拖动旋转，选择照片查看闪卡"></canvas>
+  <div id="constellation" hidden>
+    <div id="sparks"></div>
+    <button id="crown" aria-label="摘下树顶星" title="树顶的信"></button>
+    <button class="glass" id="album" aria-label="星愿收藏"><i data-lucide="sparkles"></i><span></span></button>
+    <div id="stanza" hidden role="status"><small></small><p></p><em></em></div>
+  </div>
+  <dialog id="mail" aria-labelledby="mailTitle">
+    <form method="dialog"><button aria-label="合上"><i data-lucide="x"></i></button></form>
+    <em id="postmark"></em><h2 id="mailTitle"></h2>
+    <p id="mailText"></p>
+    <section id="kept"></section>
+    <footer><button id="turnSky">换一片星空</button><button class="on" id="seal"></button></footer>
+  </dialog>
   <header>
     <div class="wordmark"><i data-lucide="sparkles"></i><div><h1 id="title">圣诞拾光树</h1><em>Christmas Memories Tree</em></div></div>
     <div class="controls glass">
@@ -66,6 +79,8 @@
     <p>上下左右拖动，360° 环看树、画廊与爱心。点照片摘卡，慢拖查看每一面。滚轮或双指缩放，点「回正」或按 R 恢复视角。</p>
     <h3>看闪卡</h3>
     <p>向右轻转约 15° 换景。点卡片翻面，快速横划换卡。也可以按 ← → 切换、空格翻面、A / B 换景、Esc 返回。</p>
+    <h3>摘星读信</h3>
+    <p id="starHelp"></p>
     <h3>星愿花火</h3>
     <p>自由探索时，拇指与中指轻触再快速分开，打个响指。也可以双击画面空白处或按 S。赏卡时响指仍会翻面。</p>
     <h3>冬夜八音盒</h3>

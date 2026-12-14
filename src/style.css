@@ -276,10 +276,10 @@ nav button,
   pointer-events: none;
 }
 #message {
-  top: 76%;
+  top: 48%;
   left: 50%;
   transform: translate(-50%, -48%);
-  width: min(56vw, 64vh, 550px);
+  width: min(42vw, 48vh, 480px);
   text-align: center;
   font: clamp(17px, 2.94vh, 32px) / 1.48 var(--serif);
   letter-spacing: 0.09em;
@@ -330,9 +330,14 @@ nav button,
 #message::before {
   content: "";
   position: absolute;
-  inset: -8% -20%;
+  inset: -61% -11%;
   z-index: -1;
-  background: radial-gradient(ellipse, #060d21d9, transparent 70%);
+  background: radial-gradient(
+    ellipse,
+    #200815eb,
+    #2f081681 36%,
+    transparent 70%
+  );
 }
 progress {
   height: 3px;
@@ -516,7 +521,7 @@ select {
     font-size: 12px;
   }
   #message {
-    width: min(63vw, 63vh);
+    width: min(57vw, 55vh);
     font-size: clamp(14px, 4.35vw, 17px);
   }
 }
@@ -602,12 +607,12 @@ body.blessing #guide {
 }
 @media (max-aspect-ratio: 4/5) {
   #message {
-    top: 74%;
+    top: 49%;
   }
 }
 @media (max-height: 560px) {
   #message {
-    top: 74%;
+    top: 49%;
     font-size: clamp(12px, 3.2vh, 16px);
     line-height: 1.22;
   }
@@ -654,5 +659,302 @@ body.blessing #guide {
   }
   h1 {
     font-size: 18px;
+  }
+}
+
+/* Small touch targets have generous transparent hit areas. */
+#constellation {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#constellation button {
+  pointer-events: auto;
+}
+.spark,
+#crown,
+.flying {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  min-width: 0;
+  min-height: 0;
+  background: none;
+  transition: none;
+}
+.spark,
+.spark:active {
+  transform: translate(-50%, -50%);
+  color: #bdeeff;
+}
+.spark.gold {
+  color: #ffd17f;
+}
+.spark::before,
+.spark::after,
+.flying::before {
+  content: "";
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #fff 0 3%, currentColor 5%, transparent 14%),
+    radial-gradient(
+      circle,
+      color-mix(in srgb, currentColor 52%, transparent),
+      transparent 63%
+    );
+  animation: beacon 3.8s ease-in-out infinite alternate;
+  animation-delay: var(--delay, 0s);
+}
+.spark::after,
+.flying::before {
+  width: 54%;
+  height: 66%;
+  border-radius: 0;
+  background: linear-gradient(145deg, currentColor, #fff 50%, currentColor);
+  clip-path: polygon(
+    50% 0,
+    57% 36%,
+    64% 44%,
+    100% 50%,
+    64% 56%,
+    56% 65%,
+    50% 100%,
+    43% 65%,
+    36% 56%,
+    0% 50%,
+    36% 44%,
+    43% 36%
+  );
+}
+.spark:hover::after,
+.spark:focus-visible::after {
+  width: 77%;
+  height: 88%;
+}
+.spark:hover,
+#crown:hover {
+  background: transparent;
+}
+.flying {
+  left: calc(50% - 23px);
+  top: calc(45% - 23px);
+  color: #ffdf91;
+  filter: drop-shadow(0 0 12px #ffbe55);
+}
+#crown {
+  top: 0;
+  left: 0;
+  width: 56px;
+  height: 56px;
+}
+#crown.lit::before,
+#crown.lit::after {
+  content: "";
+  position: absolute;
+  inset: -24%;
+  border-radius: 100%;
+  box-shadow:
+    0 0 26px #ffe28bba,
+    inset 0 0 20px #ffd77396;
+  animation: radiate 2.8s ease-out infinite;
+}
+#crown.lit::after {
+  animation-delay: -1.4s;
+}
+@keyframes radiate {
+  from {
+    transform: scale(0.44);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+@keyframes beacon {
+  from {
+    opacity: 0.68;
+    scale: 0.76;
+  }
+  to {
+    opacity: 1;
+    scale: 1.14;
+  }
+}
+#album {
+  position: absolute;
+  left: 3.4vw;
+  bottom: 5vh;
+  padding: 0 14px;
+  color: #ffe1a8;
+  font-size: 13px;
+  gap: 7px;
+  font-variant-numeric: tabular-nums;
+}
+main:has(#handPanel:not([hidden])) #album {
+  bottom: calc(5vh + 212px);
+}
+#stanza {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  width: min(84vw, 540px);
+  isolation: isolate;
+  text-shadow:
+    0 2px 8px #020811,
+    0 0 14px #031322;
+}
+#stanza::before {
+  content: "";
+  position: absolute;
+  inset: -90% -22%;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse,
+    #020b18fa 0%,
+    #03162bef 36%,
+    transparent 71%
+  );
+  backdrop-filter: blur(14px);
+  mask-image: radial-gradient(ellipse, #000 38%, transparent 71%);
+}
+#stanza small {
+  font-size: 13px;
+  letter-spacing: 0.24em;
+  color: #efca86;
+}
+#stanza p {
+  font: clamp(19px, 3.1vh, 31px) / 1.72 var(--serif);
+  letter-spacing: 0.06em;
+  text-wrap: balance;
+  white-space: pre-line;
+  margin: 14px auto;
+  overflow-wrap: anywhere;
+}
+#stanza em {
+  font: 13px/1.5 var(--serif);
+  letter-spacing: 0.06em;
+}
+#mail {
+  width: min(91vw, 498px);
+  padding: clamp(20px, 5vw, 38px);
+  background:
+    radial-gradient(ellipse at 80% 0, #20344b, transparent 56%),
+    linear-gradient(146deg, #0b1d31, #050c1b);
+  border: 1px solid #f9db9666;
+  box-shadow: 0 12px 90px #010713aa;
+}
+#mail.letter {
+  max-height: 91dvh;
+  background:
+    radial-gradient(ellipse at 85% -20%, #473c3b, transparent 48%),
+    linear-gradient(150deg, #0e2035, #050c1b);
+}
+#mail.letter #mailText {
+  font-size: clamp(15px, 1.94vh, 18px);
+  line-height: 1.72;
+}
+#mail.letter h2::after {
+  content: "✦  ✧  ✦";
+  display: inline-block;
+  color: #e5bd7f;
+  letter-spacing: 0.42em;
+  font: 13px serif;
+  margin-left: 15px;
+  vertical-align: middle;
+}
+.mote {
+  position: absolute;
+  top: 45%;
+  border-radius: 50%;
+  width: 3px;
+  height: 3px;
+  background: #fff3c4;
+  box-shadow: 0 0 8px 2px #ffbf67;
+}
+#mail #kept {
+  overflow-y: auto;
+  max-height: 38dvh;
+}
+#mail[open] {
+  animation: unveil 0.5s ease-out;
+}
+#mail p {
+  white-space: pre-line;
+  font: 17px/1.85 var(--serif);
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+  color: #fff1dc;
+}
+#mail #kept p {
+  text-wrap: pretty;
+  font-size: 15px;
+  color: #e9dac5;
+  border-top: 1px solid #ffe2ad28;
+  padding: 11px 0;
+  margin: 0;
+}
+#mail footer {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+#mail footer button {
+  font-size: 14px;
+  border: 1px solid var(--hair);
+  padding: 0 16px;
+}
+#mail h2 {
+  margin: 8px 0 20px;
+}
+body.closeup #guide {
+  display: none;
+}
+body.closeup #bottom {
+  bottom: max(1.6vh, env(safe-area-inset-bottom));
+}
+body.closeup .wordmark {
+  opacity: 0.5;
+}
+@media (max-width: 800px) {
+  #album {
+    bottom: calc(108px + env(safe-area-inset-bottom));
+    left: 14px;
+    font-size: 12px;
+    padding: 0 10px;
+    gap: 4px;
+  }
+  main:has(#handPanel:not([hidden])) #album {
+    bottom: auto;
+    top: max(74px, calc(env(safe-area-inset-top) + 50px));
+  }
+  #stanza p {
+    max-width: 13em;
+  }
+}
+@media (max-height: 560px) {
+  #album {
+    bottom: 14px;
+  }
+  #message {
+    font-size: 14px;
+    width: 45vh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spark::before,
+  .spark::after,
+  #crown.lit::before,
+  #crown.lit::after,
+  #mail[open] {
+    animation: none;
   }
 }

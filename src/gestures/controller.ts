@@ -27,6 +27,7 @@ export function gestures(
   pick: (x: number, y: number, snap: boolean) => number,
   notify: (msg: string) => void,
   frontmost: () => number,
+  collect: (id: number) => void,
 ) {
   const cursor = new HandTrack(),
     hand = new HandTrack(),
@@ -322,7 +323,8 @@ export function gestures(
               ? lock
               : -1;
       if (index >= 0) {
-        s.open(index);
+        if (index >= s.count) collect(index);
+        else s.open(index);
         lastAction = time;
         latch = lock = -1;
         return;
@@ -338,7 +340,8 @@ export function gestures(
       time < expiry &&
       !fist
     ) {
-      s.open(latch);
+      if (latch >= s.count) collect(latch);
+      else s.open(latch);
       pinched = true;
       latch = -1;
       lastAction = time;
@@ -369,7 +372,9 @@ export function gestures(
         s.layout === "gallery"
           ? "下点打开最前一张"
           : time < expiry
-            ? "已瞄准 · 下点或捏合"
+            ? latch >= s.count
+              ? "捏合摘星"
+              : "已瞄准 · 下点或捏合"
             : "食指指向照片";
       s.idleUntil = time + 0.55;
     } else {

@@ -95,7 +95,10 @@ export function createWorld(
           c+=texture2D(world,st+offset*strength,4.1*strength);
         }
         c/=13.;
-        gl_FragColor=vec4(c.rgb*(1.-.45*strength),max(c.a,.48*strength));
+        vec2 rel=st-.5;
+        float halo=exp(-dot(rel*vec2(2.7,1.68),rel*vec2(2.7,1.68))*2.1);
+        vec3 glow=mix(vec3(.032,.058,.108),vec3(.22,.131,.054),halo);
+        gl_FragColor=vec4(c.rgb*(1.-.62*strength)+glow*strength*(.25+.42*halo),max(c.a,.48*strength));
       }`,
     depthTest: false,
     depthWrite: false,
@@ -422,12 +425,12 @@ export function createWorld(
         const arrival = 0.08 + Math.abs(u - 0.5) * 2 * 1.26;
         const join = smooth((age - arrival + 0.45) / 0.59);
         const sway = age * 1.28 + u * 2 * Math.PI;
-        const sizePulse = (1 + 0.019 * beat) * pose.scale;
-        p.x *= sizePulse;
-        p.y = p.y * sizePulse + pose.y;
+        const sizePulse = 1 + 0.019 * beat;
+        p.x *= sizePulse * pose.trackX;
+        p.y = p.y * sizePulse * pose.trackY + pose.y;
         p.z += 0.27 * Math.sin(sway);
         size =
-          pose.scale *
+          Math.min(1.5, pose.scale * (portrait ? 1.04 : 1.06)) *
           heartPrintScale(cards.length, portrait) *
           (0.69 + 0.31 * join + 0.036 * beat) *
           (hover ? 1.09 : 1);
@@ -452,6 +455,7 @@ export function createWorld(
         const factor = clamp((depthOf(p) + 9) / 18);
         size =
           (portrait ? 1.04 : 1.49) *
+          (1.15 + 0.35 * factor * factor) *
           Math.min(1, 9 / cards.length) *
           (0.78 + factor * 0.36) *
           (hover ? 1.12 : 1);
@@ -484,13 +488,34 @@ export function createWorld(
       if (selected) {
         const z = 24;
         const available = (halfHeight * (36 - z)) / 36 / s.treeZoom;
-        const fit = Math.min(
-          available * (portrait ? 0.385 : 0.465),
-          available * ratio * 0.79,
+        const base = Math.min(portrait ? 0.385 : 0.465, ratio * 0.79);
+        // Aim for 150%. Keep the entire print, gold rim and bottom actions on screen.
+        const topInset =
+          portrait || ratio < 1.29
+            ? Math.max(0.098, Math.min(0.22, 75 / innerHeight))
+            : 0.025;
+        const bottomInset = Math.max(
+          portrait ? 0.113 : 0.11,
+          (portrait ? 76 : 83) / innerHeight,
         );
+        const fit =
+          available *
+          Math.min(
+            base * 1.5,
+            ratio * (0.966 - 0.12 * Math.min(1, Math.abs(Math.sin(yaw)))),
+            (1 - topInset - bottomInset) /
+              (1.51 + 0.19 * Math.abs(Math.sin(yaw))),
+          );
         const roomX = Math.max(0, available * ratio - fit * scale * 1.13);
-        const roomY = Math.max(0, available * 0.86 - fit * scale * 1.52);
-        focusPoint.set(followX * roomX, 0.13 * available + followY * roomY, z);
+        const roomY = Math.max(
+          0,
+          available * (1 - topInset - bottomInset) - fit * scale * 1.52,
+        );
+        focusPoint.set(
+          followX * roomX,
+          (bottomInset - topInset) * available + followY * roomY,
+          z,
+        );
         const flyby = s.mode === "show" && now - s.started < 2.15;
         if (flyby)
           focusPoint.x = available * ((now - s.started) / 2.15 - 0.5) * 1.85;
@@ -547,6 +572,13 @@ export function createWorld(
       renderer.render(closeUp, camera);
     }
   }
+  const top = { x: 0, y: 0 };
+  function crown() {
+    projected.set(0, 10.08, 0).project(camera);
+    top.x = (1 + projected.x) / 2;
+    top.y = (1 - projected.y) / 2;
+    return top;
+  }
   function positions() {
     return cards.map((c) => {
       const p = c.group.position.clone().project(camera);
@@ -577,6 +609,7 @@ export function createWorld(
     pick,
     positions,
     frontmost,
+    crown,
     galleryTurn: () => galleryTurn,
   };
 }

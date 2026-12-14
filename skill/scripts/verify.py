@@ -21,6 +21,8 @@ def check_files(folder):
         assert z.testzip() is None
         manifest = json.loads(z.read("collection.json"))
         assert len(manifest["cards"]) == len(data["cards"])
+        for key in ("wishes","finale","unlockAfter","letter"):
+            assert data.get(key)==manifest.get(key)
         for file in ["index.html", "vision_bundle.mjs", "launch.py", "启动.cmd", "wasm/vision_wasm_internal.wasm"]:
             assert z.getinfo(file).file_size
         digest = hashlib.sha256(z.read("models/gesture_recognizer.task")).hexdigest()
@@ -61,6 +63,14 @@ def check_page(browser, url, output, mobile=False, offline=False, full_show=Fals
     assert page.locator("#camera").is_visible()
     assert (page.locator("#local-vision").count() == 1) == offline
     shot("tree")
+    star = page.locator(".spark").first
+    for _ in range(2):
+        star.tap() if mobile else star.click()
+    assert page.locator(".spark.gold").count() == 1
+    shot("starlight", 850)
+    click("album")
+    assert page.locator("#kept p").count()==1
+    page.keyboard.press("Escape")
     if not mobile:
         page.keyboard.press("s")
         shot("wish",1640)
@@ -74,6 +84,7 @@ def check_page(browser, url, output, mobile=False, offline=False, full_show=Fals
     (page.touchscreen.tap if mobile else page.mouse.click)(width * pick["x"], height * pick["y"])
     page.wait_for_function("__starlit.positions().some(p=>p.ready)")
     assert ev("__starlit.state.selected") == pick["index"]
+    page.wait_for_function("__starlit.positions().some(p=>p.ready && p.depth>23.9)")
     shot("front")
     if page.locator("#view").is_visible():
         click("view")

@@ -53,6 +53,7 @@
    float gain=intensity*(.68+smoothstep(.06,.54,length(v))*.94);
    if(layer==1.) gain*=.2+.57*smoothstep(.15,.47,length((p-vec2(.5,.62))*vec2(.85,1.3)));
    if(layer==2.||layer==3.)gain*=.18;
+   if(layer==4.)gain*=smoothstep(.10,.40,p.y);
    float grain=hash(floor(p*vec2(380.,570.)));
    float glint=step(.979,grain)*pow(.5+.5*sin(grain*930.+v.x*18.-v.y*11.),12.);
    float groove=.5+.5*sin((p.x*.7+p.y*.32+ripple*.3)*875.);

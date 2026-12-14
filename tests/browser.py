@@ -19,6 +19,24 @@ with sync_playwright() as p:
     page.locator("#free").click()
     page.wait_for_function("window.__starlit?.positions().length===8")
     page.wait_for_timeout(900)
+    # A pointed pinch should collect a single star without picking a card.
+    assert page.evaluate("""()=> {
+        const a=__starlit,s=a.state;
+        const b=document.querySelector('.spark'),r=b.getBoundingClientRect();
+        const tip={x:.5-((r.x+r.width/2)/innerWidth-.5)/1.28,
+                   y:.5+((r.y+r.height/2)/innerHeight-.5)/1.24};
+        const landmarks=Array.from({length:21},()=>({x:.38,y:.42}));
+        landmarks[0].y=.58;landmarks[8]=tip;
+        const hand={score:1,gesture:'Pointing_Up',landmarks};
+        for(let i=0;i<7;i++)a.feed([hand],.1+i*.05);
+        landmarks[4]={...tip};
+        a.feed([hand],.49);
+        a.feed([],.91);
+        return b.classList.contains('gold') && !s.inspecting;
+    }""")
+    page.reload()
+    page.locator("#free").click()
+    page.wait_for_selector(".spark.gold")
     # Replay the actual four-stage controller with one continuous palm lift.
     assert page.evaluate("""()=>{
         const {state:s,feed}=__starlit;

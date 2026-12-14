@@ -19,6 +19,7 @@ import {
   ChevronRight,
   X,
 } from "lucide";
+import { wishes } from "./interaction/wishes";
 import { createWorld } from "./scene/world";
 import { gestures } from "./gestures/controller";
 import { Experience, clamp, steps } from "./interaction/state";
@@ -86,8 +87,23 @@ async function run() {
   const state = new Experience(data.cards.length),
     s = state;
   const world = createWorld(canvas, data, s, notify);
-  const hands = gestures(s, world.pick, notify, world.frontmost);
   const music = startMusicBox();
+  const stars = wishes(
+    data,
+    s,
+    (n) => music.ping(n),
+    () => music.blessing(),
+  );
+  const hands = gestures(
+    s,
+    (x, y, snap) => {
+      const star = stars.target(x, y);
+      return star >= 0 ? star : world.pick(x, y, snap);
+    },
+    notify,
+    world.frontmost,
+    (id) => stars.select(id - s.count),
+  );
   let until = now() + 22;
   const params = new URLSearchParams(location.search);
   s.started = now();
@@ -414,6 +430,7 @@ async function run() {
     hintDue = 0;
   const hintPools = {
     tree: [
+      "指向蓝白色的星，捏合收藏星愿",
       "张开手掌，让照片散成画廊",
       "双手比心，拇指朝上或朝下都可以",
       "打个响指，许一个圣诞愿望",
@@ -429,6 +446,7 @@ async function run() {
     ],
     heart: ["握拳回到圣诞树", "指向喜欢的照片，捏合摘取"],
     manual: [
+      "点树旁蓝白色的星，收集星愿",
       "点右上角摄像头，试试手势摘卡",
       "拖动树身，看看背后的照片",
       "双击空白处，许一个圣诞愿望",
@@ -503,6 +521,7 @@ async function run() {
     if (s.layout === "heart" && !document.body.classList.contains("blessing"))
       music.blessing();
     document.body.classList.toggle("blessing", s.layout === "heart");
+    document.body.classList.toggle("closeup", view);
     el("modes").hidden = el("side").hidden = !home;
     el("viewer").hidden = show || !view;
     el("prev").hidden = el("next").hidden = s.count === 1;
@@ -573,7 +592,8 @@ async function run() {
           : "",
         false,
       );
-    } else if (s.layout === "tree") guide("上下左右拖动环看 · 轻点摘卡");
+    } else if (s.layout === "tree")
+      guide("拖动环看 · 点照片摘卡 · 点蓝星读祝福");
     else if (s.layout === "gallery")
       guide(
         !el("handPanel").hidden
@@ -614,6 +634,7 @@ async function run() {
     ui(t);
     randomHint(t);
     world.animate(t, dt, elapsed);
+    stars.update(t, world.crown());
     requestAnimationFrame(frame);
   }
   frame();

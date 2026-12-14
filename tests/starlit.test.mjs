@@ -1,4 +1,27 @@
 import { test } from "node:test";
+import { WishBook, wishContent } from "../src/interaction/book.ts";
+test("star memories are unique and bad local data cannot unlock a letter", () => {
+  const b = new WishBook(24, 5, [2, 1, 1, 24, -1, "4", null, 1.5]);
+  assert.equal(b.read.size, 2);
+  assert(!b.collect(1));
+  assert(b.collect(0) && b.collect(3) && !b.unlocked);
+  assert(b.collect(23) && b.unlocked);
+  assert(new WishBook(24, 5, [...b.read]).unlocked);
+});
+test("gift content is isolated, with a reachable threshold and 24 default wishes", () => {
+  const core = { title: "winter", wish: "snow", cards: [] };
+  const w = wishContent(core);
+  assert.equal(new Set(w.wishes).size, 24);
+  assert.equal(w.finale.length, 3);
+  assert.equal(w.threshold, 5);
+  assert.notEqual(w.key, wishContent({ ...core, letter: "other" }).key);
+  assert.equal(wishContent({ ...core, wishes: ["one"] }).threshold, 1);
+  const demo = wishContent(
+    JSON.parse(readFileSync("public/demo/collection.json", "utf8")),
+  );
+  assert.equal(demo.finale.length, 3);
+  assert.equal(demo.wishes.length, 24);
+});
 test("tree turns immediately and gallery orbits, pauses for picking and resumes", () => {
   const s = new Experience(8);
   s.tick(1, 0.1, false);

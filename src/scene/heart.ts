@@ -66,11 +66,14 @@ void main(){
   color+=vec3(.15,.038,.018)*exp(-abs(level-wave*2.6)*7.)*step(1.34,age);
   float show=smoothstep(.02,.36,age+.08-p.y*.46-.32);
   float edge=level+(.11*dust+.13*cloud)*smoothstep(.53,.87,level);
-  float opacity=(1.-smoothstep(.75,1.02,edge))*(1.-smoothstep(.94,1.,level));
+  float opacity=(1.-smoothstep(.67,1.045,edge))*(1.-smoothstep(.86,1.,level));
+  color*=.72+.28*smoothstep(.13,.61,length(p));
+  color+=vec3(.19,.026,.069)*exp(-abs(edge-.76)*5.6)*(.55+cloud);
   gl_FragColor=vec4(color,show*opacity);
 }`;
 const vertex = `
 uniform float age, beat, pace, density, narrow, turn, count;
+uniform vec2 orbitScale;
 attribute vec3 flow;
 attribute vec3 noise;
 attribute vec2 normal2;
@@ -114,7 +117,7 @@ void main(){
     shine=glint+head;
   }else if(kind<1.5){
     // Sparse stars and diffuse crimson light spill outside the silhouette.
-    p.xy+=normal2*radius*(noise.y*(.41+2.9*seed*seed)+.28*cos(spin));
+    p.xy+=normal2*radius*(noise.y*(.58+3.65*seed*seed)+.28*cos(spin));
     p.z+=noise.z*1.3;
     p.y+=.18*sin(seed*31.+time);
     size=(.087+.22*seed+.29*glint)*radius;
@@ -161,7 +164,7 @@ void main(){
     // A tapering train of gold grains follows each moving print.
     float lag=fract((turn-t)*count+.5);
     float wake=1.-smoothstep(.04,.84,lag);
-    p.xy*=(1.+beat*.019)/(1.+beat*.032);
+    p.xy*=orbitScale*(1.+beat*.019)/(1.+beat*.032);
     p.xy+=normal2*radius*(noise.y*(.16+.56*lag)+.08*sin(spin*2.));
     size=(.073+.14*seed+.16*glint)*radius;
     tint=mix(vec3(1.,.55,.23),champagne,glint);
@@ -207,19 +210,26 @@ export function heartPose(
   header: DOMRect,
 ) {
   const plane = (halfHeight * 31) / 36;
-  const narrow =
-    innerWidth * 0.5 - innerHeight * 0.25 < innerWidth - header.left;
-  const top = narrow ? (header.bottom + 10) / innerHeight : 0.022;
-  const bottom = innerHeight < 560 ? 0.645 : 0.686;
-  const extent = portrait ? 6.99 : 8.25;
-  const scale = Math.min(1, ((bottom - top) * plane) / extent);
-  const room = extent * scale;
-  const y = T.MathUtils.clamp(
-    portrait ? 2.56 : 3.48,
-    (1 - 2 * bottom) * plane + room,
-    (1 - 2 * top) * plane - room,
+  const ratio = innerWidth / innerHeight;
+  const top = portrait ? (header.bottom + 12) / innerHeight : 0.045;
+  const bottom = Math.max(0.125, (portrait ? 82 : 92) / innerHeight);
+  // The diffuse heart can spill past the safe area, the photo centres cannot.
+  const width = plane * ratio;
+  const scale = Math.min(
+    1.5,
+    (width * 1.08) / heartRadius(portrait),
+    ((1 - top - bottom) * plane) / (portrait ? 5.65 : 6.75),
   );
-  return { scale, y };
+  const trackY = Math.min(
+    scale,
+    ((1 - top - bottom) * plane) / (portrait ? 7.47 : 8.67),
+  );
+  const trackX = Math.min(
+    scale,
+    (width - (portrait ? 1.31 : 1.78)) / (heartRadius(portrait) * 1.028),
+  );
+  const y = plane * (bottom - top);
+  return { scale, y, trackX, trackY };
 }
 export function createHeart(scene: T.Scene, mobile: boolean) {
   const u = {
@@ -228,6 +238,7 @@ export function createHeart(scene: T.Scene, mobile: boolean) {
     pace: { value: 1 },
     density: { value: 1 },
     narrow: { value: 0 },
+    orbitScale: { value: new T.Vector2(1, 1) },
     radius: { value: 1 },
     turn: { value: 0 },
     count: { value: 1 },
@@ -367,6 +378,7 @@ export function createHeart(scene: T.Scene, mobile: boolean) {
     u.beat.value = beat;
     u.density.value = density * pose.scale;
     u.pace.value = reduced.matches ? 0.36 : 1;
+    u.orbitScale.value.set(pose.trackX / pose.scale, pose.trackY / pose.scale);
     u.narrow.value = +portrait;
     return { age, beat };
   };

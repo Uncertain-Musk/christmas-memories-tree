@@ -16,7 +16,7 @@ export type Print = {
   detail: boolean;
   foil: number;
 };
-export type Collection = {
+export type Collection = import("../interaction/book").WishSettings & {
   title: string;
   wish: string;
   accent: string;
@@ -112,7 +112,8 @@ function backArt(print: Print, index: number) {
     jewel(g, 345 * Math.cos(index), 345 * Math.sin(index), 21);
     g.restore();
     g.textAlign = "center";
-    g.font = '42px "Songti SC",SimSun,serif';
+    g.fillStyle = "#fff0c6";
+    g.font = '46px "Songti SC",SimSun,serif';
     const lines: string[] = [];
     let line = "";
     for (const char of print.wish) {
@@ -124,7 +125,7 @@ function backArt(print: Print, index: number) {
     }
     lines.push(line);
     const step = Math.min(66, 340 / lines.length);
-    g.font = Math.min(42, step * 0.78) + 'px "Songti SC",SimSun,serif';
+    g.font = Math.min(46, step * 0.78) + 'px "Songti SC",SimSun,serif';
     lines.forEach((s, i) =>
       g.fillText(s, 500, 1160 + (i - (lines.length - 1) / 2) * step, 830),
     );
