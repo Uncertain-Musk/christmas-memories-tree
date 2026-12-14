@@ -6,6 +6,52 @@ from layers import prepare, SIZE
 DEFAULT_WISH = "愿你珍藏的每一刻，都有星光。"
 
 
+# Used only when the maker did not supply the corresponding text.
+# The relationship is a writing instruction, not metadata to expose in the gift.
+GREETINGS = {
+    "闺蜜": (
+        "下次见面，留一下午给咱俩。",
+        ["谢谢你总能接住我的笑点。", "愿咱俩的聊天记录里，", "永远有下一次出发的计划。"],
+        "给我的好闺蜜，\n\n碰到好笑的事，第一个念头就是赶紧讲给你听。把这棵树送给你，也想听听你最近攒下的小事。\n\n下次见面，先吃顿好的，再聊到店家打烊。圣诞快乐！",
+    ),
+    "朋友": (
+        "愿我们各有好消息，也常常见面。",
+        ["这一年，谢谢你。", "愿我们各自忙碌，", "也常有时间坐下来聊聊。"],
+        "老朋友，圣诞快乐！\n\n想把这一年的好心情分给你一点。愿你有空走走停停，遇见有意思的人和事。下回见面，换你给我讲故事。",
+    ),
+    "家人": (
+        "愿家里人都平安，常常围坐一桌。",
+        ["愿家里常有笑声，", "出门一路平安，", "回家总有热饭。"],
+        "给亲爱的家人，\n\n翻着照片，想起大家坐在一张桌子前，边吃边聊的样子。新的一年，希望我们都照顾好自己，多留些时间一起吃饭。\n\n圣诞快乐，平安健康。",
+    ),
+    "同事": (
+        "愿工作顺手，下班后有自己的好时光。",
+        ["谢谢这一年的并肩。", "愿付出都有回音，", "也有时间好好休息。"],
+        "圣诞快乐！\n\n谢谢你这一年的支持。祝你新的一年工作顺利，想做的事都有好进展，也能给自己的兴趣多留一点时间。",
+    ),
+    "情侣": (
+        "下一场雪，还想和你一起看。",
+        ["想把今夜的星光，分一半给你。", "另一半，留给我们回家的路。", "往后的每一场雪，都想和你一起看。"],
+        "亲爱的，\n\n我喜欢和你走路时的样子。走过一盏灯，又一盏，明明可以抄近道，还是想慢一点。\n\n新的一年，想牵着你的手，再走好多这样的路。圣诞快乐。",
+    ),
+}
+ALIASES = {"好友": "朋友", "挚友": "朋友", "恋人": "情侣", "伴侣": "情侣", "爱人": "情侣", "父母": "家人"}
+
+
+def gift_defaults(config):
+    relation = config.get("relationship", "")
+    if not isinstance(relation, str):
+        raise ValueError("relationship 应为文字")
+    relation = relation.strip()
+    preset = GREETINGS.get(ALIASES.get(relation, relation))
+    if not preset:
+        return config
+    wish, finale, letter = preset
+    if config.get("wish"):
+        finale = [finale[0], "把这句祝福送给你。", config["wish"]]
+    return {"wish": wish, "finale": finale, "letter": letter, **config}
+
+
 def save_print(image, destination, quality=88):
     image.save(destination, "WEBP", quality=quality, method=4)
 
@@ -13,6 +59,7 @@ def save_print(image, destination, quality=88):
 def prepare_collection(paths, site, config, qa):
     if not paths:
         raise ValueError("至少需要一张照片")
+    config = gift_defaults(config)
     settings = config.get("cards", [])
     if settings and len(settings) != len(paths):
         raise ValueError("cards 设置需与图片一一对应")

@@ -19,6 +19,8 @@ test("gift content is isolated, with a reachable threshold and 24 default wishes
   const demo = wishContent(
     JSON.parse(readFileSync("public/demo/collection.json", "utf8")),
   );
+  assert.equal(demo.key, "tree.wishes.240ro9");
+  assert.match(demo.letter, /老朋友/);
   assert.equal(demo.finale.length, 3);
   assert.equal(demo.wishes.length, 24);
 });

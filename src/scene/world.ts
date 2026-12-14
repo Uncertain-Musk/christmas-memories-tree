@@ -455,7 +455,6 @@ export function createWorld(
         const factor = clamp((depthOf(p) + 9) / 18);
         size =
           (portrait ? 1.04 : 1.49) *
-          (1.15 + 0.35 * factor * factor) *
           Math.min(1, 9 / cards.length) *
           (0.78 + factor * 0.36) *
           (hover ? 1.12 : 1);

@@ -687,7 +687,7 @@ body.blessing #guide {
 .spark,
 .spark:active {
   transform: translate(-50%, -50%);
-  color: #bdeeff;
+  color: #93e7ff;
 }
 .spark.gold {
   color: #ffd17f;
@@ -704,10 +704,10 @@ body.blessing #guide {
     radial-gradient(circle, #fff 0 3%, currentColor 5%, transparent 14%),
     radial-gradient(
       circle,
-      color-mix(in srgb, currentColor 52%, transparent),
-      transparent 63%
+      color-mix(in srgb, currentColor 76%, transparent),
+      transparent 69%
     );
-  animation: beacon 3.8s ease-in-out infinite alternate;
+  animation: beacon var(--period, 2.6s) ease-in-out infinite;
   animation-delay: var(--delay, 0s);
 }
 .spark::after,
@@ -730,6 +730,14 @@ body.blessing #guide {
     36% 44%,
     43% 36%
   );
+}
+.spark::before {
+  width: 132%;
+  height: 132%;
+  animation-name: starglow;
+}
+.spark:not(.gold)::after {
+  filter: drop-shadow(0 0 3px #dcfaff);
 }
 .spark:hover::after,
 .spark:focus-visible::after {
@@ -776,14 +784,51 @@ body.blessing #guide {
     opacity: 0;
   }
 }
+/* Animate only the artwork. The touch target stays still even at the dimmest point. */
 @keyframes beacon {
-  from {
-    opacity: 0.68;
-    scale: 0.76;
+  0%,
+  100% {
+    opacity: 0.53;
+    scale: 0.68;
   }
-  to {
+  36% {
+    opacity: 0.82;
+    scale: 0.91;
+  }
+  52% {
     opacity: 1;
-    scale: 1.14;
+    scale: 1.44;
+  }
+  66% {
+    opacity: 0.73;
+    scale: 0.84;
+  }
+  78% {
+    opacity: 1;
+    scale: 1.12;
+  }
+}
+@keyframes starglow {
+  0%,
+  100% {
+    opacity: 0.18;
+    scale: 0.64;
+  }
+  40% {
+    opacity: 0.58;
+    scale: 0.88;
+  }
+  54% {
+    opacity: 1;
+    scale: 1.23;
+  }
+  71% {
+    opacity: 0.32;
+    scale: 0.94;
+  }
+  80% {
+    opacity: 0.78;
+    scale: 1.01;
   }
 }
 #album {

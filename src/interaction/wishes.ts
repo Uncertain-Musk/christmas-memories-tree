@@ -51,7 +51,8 @@ export function wishes(
   const buttons = Array.from({ length: 6 }, (_, i) => {
     const b = document.createElement("button");
     b.className = "spark";
-    b.style.setProperty("--delay", -i * 0.89 + "s");
+    b.style.setProperty("--delay", -i * 0.83 + "s");
+    b.style.setProperty("--period", 2.26 + ((i * 7) % 5) * 0.18 + "s");
     b.onclick = () => select(i);
     el("sparks").append(b);
     return b;

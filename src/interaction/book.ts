@@ -1,4 +1,5 @@
 export type WishSettings = {
+  progressId?: string;
   wishes?: string[];
   finale?: string[];
   letter?: string;
@@ -10,7 +11,7 @@ const winter = [
   "愿明早醒来，有一条让你笑的消息。",
   "愿你有说走就走的车票，也有等你回家的灯。",
   "愿这个冬天，围巾和拥抱都够长。",
-  "愿你等的那个人，也在向你走来。",
+  "愿你攒了很久的假期，终于派上用场。",
   "愿你能睡到自然醒，窗外正好有阳光。",
   "愿你拍下的每一张笑脸，都有人替你也拍一张。",
   "愿你赶上末班车，也赶得上晚霞。",
@@ -40,7 +41,7 @@ export function wishContent(
   const wishes = data.wishes?.length ? data.wishes : winter;
   const finale = data.finale?.length
     ? data.finale
-    : ["愿你做喜欢的事，", "和喜欢的人一起，", data.wish];
+    : ["愿新的一年，", "多些开怀大笑的日子。", data.wish];
   const letter =
     data.letter ||
     "给摘下这颗星的你，\n\n把这些照片放在一起，才发现，好多值得记住的时刻，当时都只觉得是普通的一天。\n\n谢谢你，成为这些日子里的一束光。希望明年此时，我们又攒下满满一树的照片。\n\n圣诞快乐。";
@@ -63,7 +64,7 @@ export function wishContent(
     finale,
     letter,
     threshold,
-    key: "tree.wishes." + (hash >>> 0).toString(36),
+    key: "tree.wishes." + (data.progressId || (hash >>> 0).toString(36)),
   };
 }
 export class WishBook {
