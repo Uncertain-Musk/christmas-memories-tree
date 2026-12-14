@@ -3,36 +3,35 @@ import json
 from PIL import Image, ImageStat
 from layers import prepare, SIZE
 
-DEFAULT_WISH = "愿你珍藏的每一刻，都有星光。"
+DEFAULT_WISH = "愿你今晚有空，慢慢拆礼物。"
 
 
-# Used only when the maker did not supply the corresponding text.
-# The relationship is a writing instruction, not metadata to expose in the gift.
+# Relationship sets a fallback tone only. Keep the maker's own words verbatim.
 GREETINGS = {
     "闺蜜": (
         "下次见面，留一下午给咱俩。",
-        ["谢谢你总能接住我的笑点。", "愿咱俩的聊天记录里，", "永远有下一次出发的计划。"],
-        "给我的好闺蜜，\n\n碰到好笑的事，第一个念头就是赶紧讲给你听。把这棵树送给你，也想听听你最近攒下的小事。\n\n下次见面，先吃顿好的，再聊到店家打烊。圣诞快乐！",
+        ["想约你吃顿饭。", "饭后再点一份甜品。", "咱俩慢慢聊，不赶时间。"],
+        "给我的好闺蜜，\n\n有些事发消息也能说，可我偏想留到见面。讲到最好笑的地方，还能看见你的表情。\n\n下次吃饭，挑个能坐一下午的地方吧。圣诞快乐！",
     ),
     "朋友": (
         "愿我们各有好消息，也常常见面。",
-        ["这一年，谢谢你。", "愿我们各自忙碌，", "也常有时间坐下来聊聊。"],
-        "老朋友，圣诞快乐！\n\n想把这一年的好心情分给你一点。愿你有空走走停停，遇见有意思的人和事。下回见面，换你给我讲故事。",
+        ["有空一起走走吧。", "走到哪儿算哪儿。", "碰上好看的灯，就停一停。"],
+        "圣诞快乐！\n\n想约你找个晚上，沿着亮灯的街走一段。要是聊得起劲，就多绕一个街口。\n\n祝你新的一年，常有这样不看时间的晚上。",
     ),
     "家人": (
-        "愿家里人都平安，常常围坐一桌。",
-        ["愿家里常有笑声，", "出门一路平安，", "回家总有热饭。"],
-        "给亲爱的家人，\n\n翻着照片，想起大家坐在一张桌子前，边吃边聊的样子。新的一年，希望我们都照顾好自己，多留些时间一起吃饭。\n\n圣诞快乐，平安健康。",
+        "愿家里常有笑声，出门一路平安。",
+        ["想和大家吃顿饭。", "碗筷晚一点再收。", "多坐一会儿，听听家常。"],
+        "给亲爱的家人，\n\n新的一年，希望大家身体好，也有空做点自己喜欢的事。\n\n等有机会坐到一桌，吃完饭别急着起身。我还想听听大家最近都在忙些什么。圣诞快乐！",
     ),
     "同事": (
-        "愿工作顺手，下班后有自己的好时光。",
-        ["谢谢这一年的并肩。", "愿付出都有回音，", "也有时间好好休息。"],
-        "圣诞快乐！\n\n谢谢你这一年的支持。祝你新的一年工作顺利，想做的事都有好进展，也能给自己的兴趣多留一点时间。",
+        "祝你工作顺手，下班后有自己的时间。",
+        ["祝你手头的事进展顺利。", "合上电脑，", "刚好赶得上落日。"],
+        "圣诞快乐！\n\n送你一棵可以放在桌面上的树。忙里偷闲的时候，点开一颗星，给自己放一分钟的假。\n\n祝你新的一年工作顺手，也常有好兴致。",
     ),
     "情侣": (
-        "下一场雪，还想和你一起看。",
-        ["想把今夜的星光，分一半给你。", "另一半，留给我们回家的路。", "往后的每一场雪，都想和你一起看。"],
-        "亲爱的，\n\n我喜欢和你走路时的样子。走过一盏灯，又一盏，明明可以抄近道，还是想慢一点。\n\n新的一年，想牵着你的手，再走好多这样的路。圣诞快乐。",
+        "想牵着你的手，去看街上的灯。",
+        ["今晚想和你散步。", "回去时，", "我们挑条远一点的路吧。"],
+        "亲爱的，\n\n这棵树上的灯，点一下就亮了。街上那些，我想牵着你的手，一盏一盏看过去。\n\n要不要一起去走走？圣诞快乐。",
     ),
 }
 ALIASES = {"好友": "朋友", "挚友": "朋友", "恋人": "情侣", "伴侣": "情侣", "爱人": "情侣", "父母": "家人"}
@@ -50,6 +49,21 @@ def gift_defaults(config):
     if config.get("wish"):
         finale = [finale[0], "把这句祝福送给你。", config["wish"]]
     return {"wish": wish, "finale": finale, "letter": letter, **config}
+
+
+def card_finish(options, bbox):
+    """RuiC single-photo relief on the same 1000 × 1500 canvas."""
+    finish = options.get("finish", "pearl")
+    if finish not in ("pearl", "silver", "gold", "original"):
+        raise ValueError("finish 需为 pearl、silver、gold 或 original")
+    left, top, right, bottom = bbox
+    near = 0.55 if bottom - top > 1200 or right - left > 815 else 1.0
+    closeup = options.get("closeup", near)
+    if type(closeup) not in (int, float) or not 0 <= closeup <= 1.3:
+        raise ValueError("closeup 需在 0 到 1.3 之间")
+    if options.get("contain") or options.get("second"):
+        closeup = 0
+    return {"finish": finish, "closeup": closeup}
 
 
 def save_print(image, destination, quality=88):
@@ -109,6 +123,7 @@ def prepare_collection(paths, site, config, qa):
             "wish": options.get("wish") or collection["wish"],
             "focus": [(bbox[0] + bbox[2]) / (2 * SIZE[0]), 1 - (bbox[1] + bbox[3]) / (2 * SIZE[1])],
             "detail": not keep,
+            **card_finish(options, bbox),
             "foil": min(1.6, max(0, float(options.get("foil", 0.87)))),
         }
         prefix = f"{index+1:03}"

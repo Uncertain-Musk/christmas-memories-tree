@@ -14,7 +14,7 @@
   "letter": "写给你，\n\n谢谢你陪我走过这一年。\n下一场雪，一起看吧。",
   "unlockAfter": 5,
   "cards": [
-    {"caption": "第一场雪", "wish": "喜欢你回头时的笑。", "focus": [0.46, 0.42], "foil": 0.8},
+    {"caption": "第一场雪", "wish": "喜欢你回头时的笑。", "focus": [0.46, 0.42], "foil": 0.8, "finish": "silver", "closeup": 0.7},
     {"caption": "回家的路", "contain": true}
   ]
 }
@@ -28,4 +28,5 @@
 - focus 使用从左上角起算的归一化坐标。默认由主体决定。合照、横图、有边缘题字的照片用 contain 保全全图，与 focus 互斥。单图保全模式不做特写切换。
 - mask 是对齐原图的白前景黑背景遮罩，或含透明度的 PNG。background 是修补后的底图。透明素材默认提取自身 Alpha。检查校样中发丝和脸部是否完整。
 - second 可指定独立 B 视角的本地照片，配套可写 secondFocus、secondMask、secondBackground。没有 second 时，使用同图原色近景，不生成新脸。默认 foil 为 0.87，取值 0 至 1.6。脸部高光过强时降低。
+- finish 是鉴赏时的卡面材质。pearl 为默认珠光，silver 适合冷色雪景，gold 适合灯光，original 关闭卡面镭射，保留实体边框和场景星光。closeup 控制同图 B 近景，0 至 1.3。默认 1，主体高度超过 80% 或宽度超过 81.5% 时自动降至 0.55。contain 和独立 second 均不追加放大。
 - 分层沿用 RuiC 的本地遮罩、补底和对齐方法。大图仅在鉴赏时解码。照片原件不会复制到成品，但图层仍可被提取。送出前检查是否包含私人信息。

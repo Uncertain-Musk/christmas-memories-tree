@@ -14,6 +14,8 @@ export type Print = {
   fgB?: string;
   focus: [number, number];
   detail: boolean;
+  closeup?: number;
+  finish?: "pearl" | "silver" | "gold" | "original";
   foil: number;
 };
 export type Collection = import("../interaction/book").WishSettings & {
@@ -298,10 +300,14 @@ export class HoloCard {
       focus: { value: new T.Vector2(...this.print.focus) },
       eye: { value: new T.Vector2() },
       shift: { value: 0 },
-      detail: { value: Number(this.print.detail && !this.print.bgB) },
+      detail: {
+        value: this.print.detail && !this.print.bgB ? (this.print.closeup ?? 1) : 0,
+      },
       depth: { value: 1 },
       foil: { value: this.print.foil },
-      finish: { value: 0 },
+      finish: {
+        value: { pearl: 0, silver: 1, gold: 2, original: 3 }[this.print.finish ?? "pearl"],
+      },
       shimmer: { value: 0 },
     };
     for (const [i, name] of [

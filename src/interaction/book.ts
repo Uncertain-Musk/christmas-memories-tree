@@ -44,7 +44,7 @@ export function wishContent(
     : ["愿新的一年，", "多些开怀大笑的日子。", data.wish];
   const letter =
     data.letter ||
-    "给摘下这颗星的你，\n\n把这些照片放在一起，才发现，好多值得记住的时刻，当时都只觉得是普通的一天。\n\n谢谢你，成为这些日子里的一束光。希望明年此时，我们又攒下满满一树的照片。\n\n圣诞快乐。";
+    "给摘下这颗星的你，\n\n这棵树上，最后一颗星里藏着一封信。你读到这里的时候，八音盒也许已经转了好几圈。\n\n愿你在新的一年里，常有这样几分钟，能把一首喜欢的曲子从头听到尾。\n\n圣诞快乐。";
   const threshold = Math.min(
     wishes.length,
     Math.max(1, Math.floor(data.unlockAfter ?? 5)),

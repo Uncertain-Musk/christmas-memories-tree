@@ -7,7 +7,7 @@
 | [Grand Luxury Tree · Pan Wang](https://github.com/Timo8848/gesture-Christmas_tree-3d_with_photo) | src/scene/ornaments.js 的实例化装饰、聚散坐标、环境与灯光。适配树体生长和统一渲染器 | [MIT](licenses/Timo8848.txt) |
 | [ASCII Christmas Tree · nanha0130](https://github.com/nanha0130/ascii-christmas-tree) | src/gestures 下的 hands、gestures、poses、采样模板。增加按需加载、释放、指尖选卡和模式映射 | [MIT](licenses/nanha0130.txt) |
 | [3D Christmas Tree · oxomkbk](https://github.com/oxomkbk/3D-Christmas-Tree) | src/cards/layout.ts 的相对槽位和弧形画廊。心形轨迹由本项目基于 Three.js 贝塞尔曲线绘制 | [MIT](licenses/oxomkbk.txt) |
-| [RuiC-card-skill · HRuiCcc](https://github.com/HRuiCcc/RuiC-card-skill) | 复用本机安装版的 scripts/layers.py 和 assets/player.js 中的圆角卡体、印层、视差、斜向换景与微纹着色器。改为动态提取轮廓、按选中状态释放纹理 | [MIT](licenses/ruic.txt) |
+| [RuiC-card-skill · HRuiCcc](https://github.com/HRuiCcc/RuiC-card-skill) | 参考[上游 8f31e32](https://github.com/HRuiCcc/RuiC-card-skill/tree/8f31e323ccab637671ee5553772873d448868dd4)的图层对齐与验收规则。近景阈值和材质来自本机定制版 scripts/make_card.py，复用本机安装版的 scripts/layers.py 和 assets/player.js 中的圆角卡体、印层、视差、斜向换景与微纹着色器。改为动态提取轮廓、按选中状态释放纹理 | [MIT](licenses/ruic.txt) |
 | [Three.js r180](https://github.com/mrdoob/three.js/tree/r180) | WebGL、实例化、环境反射、射线检测 | [MIT](licenses/three.txt) |
 | [Lucide](https://github.com/lucide-icons/lucide) | 界面线条图标 | [ISC / MIT](licenses/lucide.txt) |
 | [Cormorant Garamond](https://github.com/CatharsisFonts/Cormorant) | Fontsource 拉丁斜体子集 | [SIL OFL 1.1](licenses/cormorant.txt) |

@@ -59,11 +59,11 @@
    float groove=.5+.5*sin((p.x*.7+p.y*.32+ripple*.3)*875.);
    col+=gain*(film*(.085*groove*band+.24*band+glint*.52)+line*band*.26);
    if(layer==0.||layer==4.)col=mix(col,film*.62+.36,(1.-smoothstep(.001,.012,edge))*min(1.,intensity));
-   if(layer<3.&&shift>0.&&shift<1.){
+   if(finish!=3.&&layer<3.&&shift>0.&&shift<1.){
      float safe=layer==1. ? .17+.70*smoothstep(.14,.38,length(p-vec2(.5,.65))) : 1.;
      col+=trace*safe*(vec3(.28,.22,.16)+film*.16);
    }
    float edgeLight=pow(.5+.5*cos(shimmer*1.35+7.*p.x-4.*p.y),6.);
-   col+=spectrum(shimmer*.12+p.y*.68)*(.08+.32*edgeLight)*(1.-smoothstep(.001,.034,edge));
+   if(finish!=3.)col+=spectrum(shimmer*.12+p.y*.68)*(.08+.32*edgeLight)*(1.-smoothstep(.001,.034,edge));
    gl_FragColor=vec4(clamp(col,0.,1.),printColor.a);
  }

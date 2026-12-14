@@ -77,6 +77,8 @@
 
 **换成自己的照片**　下载 starlit-christmas-tree.zip，把其中同名文件夹解压到 ~/.codex/skills/，新开对话上传图片，说「用 $starlit-christmas-tree 给我的朋友做一棵全息闪卡圣诞树」。发布包已带运行时。仅从 GitHub 复制 skill 子目录会缺运行时，须先构建。
 
+[制作规则](skill/references/gift-craft.md) 将锦言的写作方法用于卡背、星愿、心形短句与树顶信。逐卡可用 [gift.json](skill/references/art-direction.md) 设置 RuiC 的 finish 材质和 closeup 近景强度。无需另装写作或制卡 Skill。
+
 | 移动端 | 全息近景 | 心形祝福 |
 | --- | --- | --- |
 | ![手机树](docs/mobile-tree.jpg) | ![手机近景](docs/mobile-foil.jpg) | ![手机心形](docs/mobile-heart.jpg) |
