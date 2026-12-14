@@ -1,123 +1,184 @@
 {
   "title": "圣诞拾光树",
-  "progressId": "240ro9",
-  "wish": "明年，咱们再拍一张！",
-  "unlockAfter": 5,
-  "finale": ["这一年，\n多亏有你。","愿我们各自忙碌，\n也常常见面。","明年，\n咱们再拍一张！"],
-  "letter": "给翻到这里的你，\n\n整理照片的时候，我又笑了一遍。灯串底下那张，咱俩明明说好要拍得酷一点，结果谁也没忍住。\n\n想想这一年，最开心的事，有好多都小得很。比如看到一只围着红围巾的狗，第一反应就是拍下来发给你。\n\n谢谢你一直愿意听这些小事。\n\n新的一年，祝你有空睡懒觉，有底气做喜欢的事。下次见面，记得给我留一下午，咱们慢慢聊。\n\n圣诞快乐，老朋友。",
+  "wish": "圣诞快乐，我爱你。",
   "cards": [
     {
-      "caption": "初雪",
-      "wish": "第一片雪落下来，\n你刚好回头，我刚好按下快门。",
+      "caption": "樱花树下",
+      "wish": "穿着一样的灰卫衣，\n连回头的样子都这么像。",
       "focus": [
-        0.484,
-        0.4093333333333333
+        0.539,
+        0.4836666666666667
       ],
       "detail": true,
-      "foil": 0.87,
+      "finish": "pearl",
+      "closeup": 0,
+      "foil": 0.38,
+      "bgB": "prints/001-bgB.webp",
+      "fgB": "prints/001-fgB.webp",
       "thumb": "prints/001-thumb.webp",
       "mid": "prints/001-mid.webp",
       "bg": "prints/001-bg.webp",
       "fg": "prints/001-fg.webp"
     },
     {
-      "caption": "等雪落下",
-      "wish": "给它系好红围巾，\n它仰起脸，接住了第一片雪。",
+      "caption": "靠窗的两杯",
+      "wish": "你冲我眨了一下眼。\n好吧，可颂分你一半。",
       "focus": [
-        0.466,
-        0.406
+        0.5,
+        0.4996666666666667
       ],
       "detail": true,
-      "foil": 0.87,
+      "finish": "gold",
+      "closeup": 0,
+      "foil": 0.32,
+      "bgB": "prints/002-bgB.webp",
+      "fgB": "prints/002-fgB.webp",
       "thumb": "prints/002-thumb.webp",
       "mid": "prints/002-mid.webp",
       "bg": "prints/002-bg.webp",
       "fg": "prints/002-fg.webp"
     },
     {
-      "caption": "云上来信",
-      "wish": "缆车越过山脊时，\n我们同时把脸贴在了玻璃上。",
+      "caption": "再来一局",
+      "wish": "最后一球，输的人请吃冰。\n赢的人呢？负责挑口味。",
       "focus": [
-        0.524,
-        0.3906666666666667
+        0.5,
+        0.5
       ],
       "detail": true,
-      "foil": 0.87,
+      "finish": "silver",
+      "closeup": 0,
+      "foil": 0.26,
+      "bgB": "prints/003-bgB.webp",
+      "fgB": "prints/003-fgB.webp",
       "thumb": "prints/003-thumb.webp",
       "mid": "prints/003-mid.webp",
       "bg": "prints/003-bg.webp",
       "fg": "prints/003-fg.webp"
     },
     {
-      "caption": "灯火相逢",
-      "wish": "那晚拍了好多张，\n最喜欢这张笑得睁不开眼的。",
+      "caption": "海边日落",
+      "wish": "把耳机摘下来吧。\n这首歌，海浪会唱。",
       "focus": [
         0.5,
-        0.42600000000000005
+        0.42033333333333334
       ],
       "detail": true,
-      "foil": 0.87,
+      "finish": "gold",
+      "closeup": 0,
+      "foil": 0.3,
+      "bgB": "prints/004-bgB.webp",
+      "fgB": "prints/004-fgB.webp",
       "thumb": "prints/004-thumb.webp",
       "mid": "prints/004-mid.webp",
       "bg": "prints/004-bg.webp",
       "fg": "prints/004-fg.webp"
     },
     {
-      "caption": "松林访客",
-      "wish": "雪地里的小狐狸看了我们一眼，\n那一刻，谁都没敢出声。",
+      "caption": "古宫长廊",
+      "wish": "我提着裙摆走得慢，\n正好多牵一会儿你的手。",
       "focus": [
-        0.4125,
-        0.5166666666666666
+        0.5,
+        0.46099999999999997
       ],
       "detail": true,
-      "foil": 0.87,
+      "finish": "pearl",
+      "closeup": 0,
+      "foil": 0.38,
+      "bgB": "prints/005-bgB.webp",
+      "fgB": "prints/005-fgB.webp",
       "thumb": "prints/005-thumb.webp",
       "mid": "prints/005-mid.webp",
       "bg": "prints/005-bg.webp",
       "fg": "prints/005-fg.webp"
     },
     {
-      "caption": "向北的车",
-      "wish": "火车一来，咱俩同时举起了相机，\n回去才发现拍的一模一样。",
+      "caption": "生日夜",
+      "wish": "吹熄蜡烛，城里还有万盏灯。\n我的愿望，正回头看我。",
       "focus": [
         0.4995,
-        0.4853333333333333
+        0.5
       ],
       "detail": true,
-      "foil": 0.87,
+      "finish": "gold",
+      "closeup": 0,
+      "foil": 0.24,
+      "bgB": "prints/006-bgB.webp",
+      "fgB": "prints/006-fgB.webp",
       "thumb": "prints/006-thumb.webp",
       "mid": "prints/006-mid.webp",
       "bg": "prints/006-bg.webp",
       "fg": "prints/006-fg.webp"
     },
     {
-      "caption": "山风",
-      "wish": "风把你的头发吹乱了，\n你却说，这样拍才像冬天。",
+      "caption": "雪夜街头",
+      "wish": "你闭眼等雪落下来，\n我捧着热咖啡，等你伸手。",
       "focus": [
-        0.509,
-        0.45366666666666666
+        0.5275,
+        0.42933333333333334
       ],
       "detail": true,
-      "foil": 0.87,
+      "finish": "silver",
+      "closeup": 0,
+      "foil": 0.42,
+      "bgB": "prints/007-bgB.webp",
+      "fgB": "prints/007-fgB.webp",
       "thumb": "prints/007-thumb.webp",
       "mid": "prints/007-mid.webp",
       "bg": "prints/007-bg.webp",
       "fg": "prints/007-fg.webp"
     },
     {
-      "caption": "归途",
-      "wish": "湖面结了冰，\n那栋木屋的灯光却还在晃。",
+      "caption": "睡前一页",
+      "wish": "图书馆里挑的那本书，\n今晚读给我听，好不好？",
       "focus": [
-        0.5685,
-        0.5086666666666666
+        0.5,
+        0.5
       ],
       "detail": true,
-      "foil": 0.87,
+      "finish": "pearl",
+      "closeup": 0,
+      "foil": 0.22,
+      "bgB": "prints/008-bgB.webp",
+      "fgB": "prints/008-fgB.webp",
       "thumb": "prints/008-thumb.webp",
       "mid": "prints/008-mid.webp",
       "bg": "prints/008-bg.webp",
       "fg": "prints/008-fg.webp"
     }
   ],
+  "wishes": [
+    "明年花开，还走那条路吧。",
+    "愿你每次回头，都能看见我。",
+    "借你的卫衣，想多穿两天。",
+    "愿你喜欢的那张窗边小桌刚好空着。",
+    "可颂最酥的尖尖留给你。",
+    "今天的咖啡我请，故事你讲。",
+    "愿你发球漂亮，落点刚好压线。",
+    "下次打双打，咱俩一队。",
+    "愿夏天的冰淇淋化得慢一点。",
+    "想和你坐到海面最后一点金色消失。",
+    "愿你赶得上每一场想看的日落。",
+    "回程的歌单，第一首你选。",
+    "愿我们出门旅行，总有半天可以闲逛。",
+    "想看你穿着那身深蓝再朝我笑一次。",
+    "下次合照，我们一起比个耶。",
+    "蛋糕上最大那颗草莓，给你。",
+    "愿你许的愿，偷偷实现。",
+    "万家灯火里，想和你一起亮一盏。",
+    "愿第一场雪落在我们都有空的晚上。",
+    "手冷了就伸进我的口袋。",
+    "雪还在下，陪我多走一站吧。",
+    "愿你借到那本一直想读的书。",
+    "困了就睡，书签我来夹。",
+    "今晚的晚安，想贴着你耳朵说。"
+  ],
+  "finale": [
+    "翻过这八张卡，",
+    "我还想拍一张。",
+    "这次，我们一起入镜。"
+  ],
+  "letter": "亲爱的，\n\n把照片排在一起才发现，樱花树下，我们连回头的角度都差不多。还有那两件灰卫衣，挂在一起，怕是又要拿错。\n\n翻到最后一张，我忽然很想跟你拍张合照。手机就靠在咖啡杯旁边，定时十秒，够我从桌子这头跑到你身边。\n\n新的一年，愿你有空去看海，有心情读完喜欢的书。累了就往我这边靠一靠。\n\n圣诞快乐，我爱你。",
+  "unlockAfter": 5,
   "accent": "#ffd997"
 }

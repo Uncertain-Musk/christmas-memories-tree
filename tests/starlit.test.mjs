@@ -19,8 +19,8 @@ test("gift content is isolated, with a reachable threshold and 24 default wishes
   const demo = wishContent(
     JSON.parse(readFileSync("public/demo/collection.json", "utf8")),
   );
-  assert.equal(demo.key, "tree.wishes.240ro9");
-  assert.match(demo.letter, /老朋友/);
+  assert.equal(demo.key, "tree.wishes.12apa81");
+  assert.match(demo.letter, /跟你拍张合照/);
   assert.equal(demo.finale.length, 3);
   assert.equal(demo.wishes.length, 24);
 });
@@ -376,6 +376,6 @@ test("model digest, self-contained build and complete sample paths", () => {
   const data = JSON.parse(f("collection.json"));
   assert.equal(data.cards.length, 8);
   for (const c of data.cards)
-    for (const key of ["fg", "bg", "mid", "thumb"])
+    for (const key of ["fg", "bg", "fgB", "bgB", "mid", "thumb"])
       assert(existsSync("dist/" + c[key]));
 });
