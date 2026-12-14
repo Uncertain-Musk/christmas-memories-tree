@@ -364,14 +364,15 @@ export function createWorld(
     const goalYaw = s.yaw + (s.back ? Math.PI : 0);
     const nearest = (current: number, goal: number) =>
       current + Math.round((goal - current) / (Math.PI * 2)) * Math.PI * 2;
-    yaw = approach(nearest(yaw, goalYaw), goalYaw, 13, dt);
-    tilt = approach(nearest(tilt, s.pitch), s.pitch, 14, dt);
-    followX = approach(followX, s.followX, 14, dt);
-    followY = approach(followY, s.followY, 14, dt);
+    yaw = approach(nearest(yaw, goalYaw), goalYaw, 23, dt);
+    tilt = approach(nearest(tilt, s.pitch), s.pitch, 22, dt);
+    followX = approach(followX, s.followX, 21, dt);
+    followY = approach(followY, s.followY, 21, dt);
     bank = approach(bank, s.roll, 15, dt);
     scale = approach(scale, s.zoom, 8, dt);
     if (active && s.inspecting) {
-      blend += clamp(s.view - blend, -dt / 0.98, dt / 0.98);
+      const step = Math.min(elapsed, 0.1) / 0.2;
+      blend += clamp(s.view - blend, -step, step);
       if (active.cycle.value !== s.view) active.cycle.reset(s.view);
     }
     if (active && !s.inspecting && flight < 0.007) {
@@ -478,7 +479,8 @@ export function createWorld(
         return;
       }
       size *= reveal;
-      if (!selected && card.midB?.image) card.cycle.step(dt, reduced.matches);
+      if (!selected && card.midB?.image)
+        card.cycle.step(Math.min(elapsed, 0.15), reduced.matches);
       card.preview(
         depthOf(p) > -0.55 || selected,
         brightness,

@@ -258,12 +258,12 @@ export function gestures(
           : "";
     if (s.mode === "build" && s.stage === 2)
       el("handState").textContent = "拇指和中指贴合，再弹开";
-    if (gesture === "open" && time - lastMoved < 0.12) pose.reset();
+    if (gesture === "open" && time - lastMoved < 0.08) pose.reset();
     else if (
       pose.update(
         gesture,
         time,
-        gesture === "heart" ? 0.15 : gesture === "fist" ? 0.23 : 0.285,
+        gesture === "heart" ? 0.12 : gesture === "fist" ? 0.16 : 0.19,
       )
     )
       dispatch(gesture);
@@ -300,12 +300,12 @@ export function gestures(
           s.followY = clamp(-motion.dy * 2.4, -0.86, 0.86);
           s.roll = motion.roll * 0.6;
           s.aim(
-            motion.dx * 1.45 + motion.yaw * 0.53,
+            motion.dx * 1.85 + motion.yaw * 0.9,
             motion.dy * 1.05 + motion.pitch * 0.47,
           );
           el("handState").textContent = s.back
             ? "翻回掌心 · 握拳收回"
-            : "翻手看卡背 · 握拳收回";
+            : "左倾 A · 右倾 B · 翻手看背面";
         }
       }
       return;

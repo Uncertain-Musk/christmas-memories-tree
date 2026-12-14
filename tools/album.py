@@ -21,10 +21,8 @@ titles = [
 folder = root / 'public/demo'
 manifest = folder / 'collection.json'
 data = json.loads(manifest.read_text('utf8'))
-centers = [[.54,.61],[.55,.46],[.53,.55],[.58,.64],[.63,.62],[.51,.64],[.56,.49],[.51,.46]]
 views = []
 for card,(a,sa,b,sb) in zip(data['cards'], titles,strict=True):
-    card['centers'] = centers[len(views)//3]
     card['titles'] = [a,sa,b,sb]
     views.extend([dict(title=a,sub=sa),dict(title=b,sub=sb),
                   dict(inscription=dict(lines=card['wish'].splitlines()))])

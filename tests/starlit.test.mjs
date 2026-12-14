@@ -304,7 +304,9 @@ test("show cue sheet, lens hysteresis, interrupt and release", () => {
   s.aim(0.31, 0);
   s.aim(0.24, 0);
   assert.equal(s.view, 1);
-  s.aim(0.15, 0);
+  s.aim(0, 0);
+  assert.equal(s.view, 1);
+  s.aim(-0.08, 0);
   assert.equal(s.view, 0);
   s.close();
   assert(!s.back && !s.inspecting);
@@ -378,4 +380,22 @@ test("model digest, self-contained build and complete sample paths", () => {
   for (const c of data.cards)
     for (const key of ["fg", "bg", "fgB", "bgB", "mid", "thumb"])
       assert(existsSync("dist/" + c[key]));
+});
+test("small opposite tilts select A/B while centering and back inspection preserve the choice", () => {
+  const s = new Experience(8);
+  s.open(0);
+  for (const apply of [s.aim.bind(s), s.spinCard.bind(s)]) {
+    apply(0.06, 0);
+    assert.equal(s.view, 0);
+    apply(0.07, 0);
+    assert.equal(s.view, 1);
+    for (const angle of [0.04, 0, -0.05, 0.01]) apply(angle, 0);
+    assert.equal(s.view, 1);
+    s.back = true;
+    apply(-0.1, 0);
+    assert.equal(s.view, 1);
+    s.back = false;
+    apply(-0.07, 0);
+    assert.equal(s.view, 0);
+  }
 });

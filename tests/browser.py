@@ -151,7 +151,11 @@ with sync_playwright() as p:
         feed([h],13.24)
         if(s.selected!==front)return false
         h.gesture='Open_Palm'
+        s.view=0
         feed([h],13.37)
+        const move=(dx,t)=>{p.forEach(v=>v.x-=dx);feed([h],t);return s.view}
+        if(move(.04,13.385)!==1 || move(-.04,13.4)!==1)return false
+        if(move(-.04,13.415)!==0 || move(.04,13.43)!==0)return false
         p.forEach(v=>{v.x-=.084;v.y-=.038})
         feed([h],13.45)
         if(s.followX<.10||s.followY<.06)return false

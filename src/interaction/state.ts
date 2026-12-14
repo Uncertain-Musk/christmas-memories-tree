@@ -13,6 +13,7 @@ export const smooth = (x: number) => {
 };
 export const approach = (a: number, b: number, k: number, dt: number) =>
   a + (b - a) * (1 - Math.exp(-dt * k));
+export const VIEW_TILT = (4 * Math.PI) / 180;
 export class Experience {
   mode: Mode = "free";
   layout: Layout = "tree";
@@ -146,23 +147,25 @@ export class Experience {
   aim(x: number, y: number) {
     this.yaw = clamp(x, -0.55, 0.55);
     this.pitch = clamp(y, -0.38, 0.38);
+    this.chooseView(this.yaw);
+  }
+  private chooseView(angle: number) {
     if (this.back) return;
-    if (this.yaw > 0.265) this.view = 1;
-    if (this.yaw < 0.155) this.view = 0;
+    // Crossing neutral holds the last print until the opposite tilt.
+    if (angle >= VIEW_TILT) this.view = 1;
+    if (angle <= -VIEW_TILT) this.view = 0;
   }
   spinCard(x: number, y: number) {
     this.yaw = x;
     this.pitch = y;
-    if (!this.back && Math.cos(x) > 0) {
-      if (Math.sin(x) > 0.265) this.view = 1;
-      if (Math.sin(x) < 0.155) this.view = 0;
-    }
+    if (Math.cos(x) > 0 && Math.cos(y) > 0)
+      this.chooseView(Math.atan2(Math.sin(x), Math.cos(x)));
   }
   switchView() {
     this.pitch = 0;
     this.back = false;
     this.view = 1 - this.view;
-    this.yaw = this.view ? 0.31 : -0.12;
+    this.yaw = 0;
   }
   close() {
     this.wishAt = -Infinity;

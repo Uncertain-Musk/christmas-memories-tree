@@ -11,7 +11,6 @@ export type Print = {
   mid: string;
   bg: string;
   fg: string;
-  centers?: [number, number];
   midB?: string;
   titleA?: string;
   subA?: string;
@@ -200,9 +199,7 @@ void main(){
   vec2 p=st;
   float edge=min(min(p.x,1.-p.x),min(p.y,1.-p.y)*1.5);
   vec3 gold=mix(vec3(.71,.43,.19),vec3(1.,.96,.73),.5+.5*sin(phase+8.*p.y+3.*p.x));
-  float t=duet(progress);
-  vec3 col=mix(texture2D(photo,portraitUV(p,t,0.)).rgb,
-    texture2D(photoB,portraitUV(p,t,1.)).rgb, divide(p,t));
+  vec3 col=mix(texture2D(photo,p).rgb,texture2D(photoB,p).rgb,lensWeight(p,progress));
   float band=pow(.5+.5*sin(phase+6.*p.x+3.*p.y),17.);
   vec3 film=.67+.33*cos(vec3(0.,2.1,4.2)+p.x*6.+phase);
   float luminance = dot(col,vec3(.21,.72,.07));
@@ -241,7 +238,6 @@ export class HoloCard {
       fragmentShader: previewFragment,
       uniforms: {
         photo: { value: this.thumb },
-        centers: { value: new T.Vector2(...(print.centers ?? [0.5, 0.5])) },
         photoB: { value: this.thumb },
         progress: { value: 0 },
         light: { value: 1 },
@@ -328,7 +324,6 @@ export class HoloCard {
       back = illustrated ? loaded[8] : backArt(this.print, this.index);
     this.full = illustrated ? loaded : [...loaded, back];
     const uniforms = {
-      centers: this.front.material.uniforms.centers,
       paired: { value: Number(!!this.print.bgB) },
       illustrated: { value: Number(illustrated) },
       bgA: { value: bg },

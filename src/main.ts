@@ -210,7 +210,41 @@ async function run() {
   click("next", () => s.next(1));
   click("close", close);
   click("flip", flip);
-  click("view", () => s.switchView());
+  function switchPrint() {
+    // Re-anchor the next palm sample so a held hand cannot undo a button press.
+    hands.reset();
+    s.switchView();
+  }
+  click("view", switchPrint);
+  // After dragging the canvas, a browser may suppress the next synthetic click.
+  // Consume the touch once, leaving mouse and keyboard activation native.
+  const viewButton = el("view");
+  let tapStart: Touch | undefined;
+  viewButton.addEventListener("touchstart", (e) => {
+    tapStart = e.touches.length === 1 ? e.touches[0] : undefined;
+  });
+  viewButton.addEventListener("touchcancel", () => {
+    tapStart = undefined;
+  });
+  viewButton.addEventListener(
+    "touchend",
+    (e) => {
+      const start = tapStart,
+        end = e.changedTouches[0];
+      tapStart = undefined;
+      if (!e.cancelable) return;
+      e.preventDefault();
+      if (!start || e.touches.length || start.identifier !== end.identifier)
+        return;
+      if (
+        Math.hypot(end.clientX - start.clientX, end.clientY - start.clientY) <=
+          14 &&
+        viewButton.contains(document.elementFromPoint(end.clientX, end.clientY))
+      )
+        viewButton.click();
+    },
+    { passive: false },
+  );
 
   click("help", () => (el("instructions") as HTMLDialogElement).showModal());
   click("full", () => {
@@ -406,7 +440,7 @@ async function run() {
       }
       if (e.code === "KeyA" || e.code === "KeyB") {
         s.view = Number(e.code === "KeyA");
-        s.switchView();
+        switchPrint();
       }
     } else if (s.mode === "build" && e.code === "Space") {
       e.preventDefault();

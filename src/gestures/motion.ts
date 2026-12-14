@@ -179,7 +179,9 @@ export class PalmMotion {
   private since = 0;
   private previous = 0;
   private origin?: Point;
+  private neutralYaw?: number;
   reset() {
+    this.neutralYaw = undefined;
     this.side = this.frames = this.previous = 0;
     this.origin = undefined;
   }
@@ -221,13 +223,20 @@ export class PalmMotion {
       dy = center.y - this.origin.y;
     const roll = Math.atan2(p[9].x - p[0].x, p[0].y - p[9].y);
     const depth = Math.max(Math.abs(nz), 0.00001);
+    const angle = Math.atan2(nx * this.side, depth);
+    if (
+      direction &&
+      direction === this.side &&
+      (this.neutralYaw === undefined || flip)
+    )
+      this.neutralYaw = angle;
     return {
       flip,
       facing,
       dx,
       dy,
       roll: limit(roll, 0.58),
-      yaw: limit(Math.atan2(nx * this.side, depth), 1.3),
+      yaw: limit(angle - (this.neutralYaw ?? angle), 1.3),
       pitch: limit(-Math.atan2(ny * this.side, depth), 0.9),
     };
   }

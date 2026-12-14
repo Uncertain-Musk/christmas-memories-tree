@@ -33,11 +33,7 @@
       "titleB": "prints/001-titleB.webp",
       "subB": "prints/001-subB.webp",
       "verse": "prints/001-verse.webp",
-      "midB": "prints/001-midB.webp",
-      "centers": [
-        0.54,
-        0.61
-      ]
+      "midB": "prints/001-midB.webp"
     },
     {
       "caption": "靠窗的两杯",
@@ -70,11 +66,7 @@
       "titleB": "prints/002-titleB.webp",
       "subB": "prints/002-subB.webp",
       "verse": "prints/002-verse.webp",
-      "midB": "prints/002-midB.webp",
-      "centers": [
-        0.55,
-        0.46
-      ]
+      "midB": "prints/002-midB.webp"
     },
     {
       "caption": "再来一局",
@@ -107,11 +99,7 @@
       "titleB": "prints/003-titleB.webp",
       "subB": "prints/003-subB.webp",
       "verse": "prints/003-verse.webp",
-      "midB": "prints/003-midB.webp",
-      "centers": [
-        0.53,
-        0.55
-      ]
+      "midB": "prints/003-midB.webp"
     },
     {
       "caption": "海边日落",
@@ -144,11 +132,7 @@
       "titleB": "prints/004-titleB.webp",
       "subB": "prints/004-subB.webp",
       "verse": "prints/004-verse.webp",
-      "midB": "prints/004-midB.webp",
-      "centers": [
-        0.58,
-        0.64
-      ]
+      "midB": "prints/004-midB.webp"
     },
     {
       "caption": "古宫长廊",
@@ -181,11 +165,7 @@
       "titleB": "prints/005-titleB.webp",
       "subB": "prints/005-subB.webp",
       "verse": "prints/005-verse.webp",
-      "midB": "prints/005-midB.webp",
-      "centers": [
-        0.63,
-        0.62
-      ]
+      "midB": "prints/005-midB.webp"
     },
     {
       "caption": "生日夜",
@@ -218,11 +198,7 @@
       "titleB": "prints/006-titleB.webp",
       "subB": "prints/006-subB.webp",
       "verse": "prints/006-verse.webp",
-      "midB": "prints/006-midB.webp",
-      "centers": [
-        0.51,
-        0.64
-      ]
+      "midB": "prints/006-midB.webp"
     },
     {
       "caption": "雪夜街头",
@@ -255,11 +231,7 @@
       "titleB": "prints/007-titleB.webp",
       "subB": "prints/007-subB.webp",
       "verse": "prints/007-verse.webp",
-      "midB": "prints/007-midB.webp",
-      "centers": [
-        0.56,
-        0.49
-      ]
+      "midB": "prints/007-midB.webp"
     },
     {
       "caption": "睡前一页",
@@ -292,11 +264,7 @@
       "titleB": "prints/008-titleB.webp",
       "subB": "prints/008-subB.webp",
       "verse": "prints/008-verse.webp",
-      "midB": "prints/008-midB.webp",
-      "centers": [
-        0.51,
-        0.46
-      ]
+      "midB": "prints/008-midB.webp"
     }
   ],
   "wishes": [

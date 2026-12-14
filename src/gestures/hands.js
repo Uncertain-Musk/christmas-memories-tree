@@ -260,16 +260,16 @@ export async function startHands(video, overlay, onFrame, onFailure, signal) {
   }
   signal.addEventListener("abort", close, { once: true });
   let busy = false;
-  let interval = mobile ? 67 : 42,
+  let interval = mobile ? 45 : 32,
     at = -Infinity;
   const tick = async (time) => {
     if (signal.aborted) return;
     requestAnimationFrame(tick);
     if (busy || time - at < interval || document.hidden) return;
-    at = time;
     const begin = performance.now();
     if (!recognizer || video.readyState < 2 || video.currentTime === lastTime)
       return;
+    at = time;
     lastTime = video.currentTime;
     try {
       busy = true;
@@ -293,7 +293,7 @@ export async function startHands(video, overlay, onFrame, onFailure, signal) {
       interval = Math.min(
         mobile ? 125 : 103,
         Math.max(
-          mobile ? (inWorker ? 60 : 82) : 40,
+          mobile ? (inWorker ? 42 : 60) : 30,
           interval * 0.8 +
             (performance.now() - begin) * (inWorker ? 0.24 : 0.45),
         ),

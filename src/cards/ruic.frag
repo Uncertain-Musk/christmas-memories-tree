@@ -23,11 +23,11 @@
    float intensity=finish==3.?0.:foil;
    vec3 film=spectrum(phase*2.1+ripple*2.+v.x*.41);
    float edge=min(min(p.x,1.-p.x),min(p.y,1.-p.y)*1.5);
-   float t=paired>.5?duet(shift):smoothstep(0.,1.,shift);
-   float b=paired>.5?divide(p,t):t;
-   float trace=4.*b*(1.-b)*4.*t*(1.-t);
-   vec2 uvA=paired>.5?portraitUV(p,t,0.):p;
-   vec2 uvB=paired>.5?portraitUV(p,t,1.):(p-focus)*(1.-detail*.235)+focus;
+   float t=smoothstep(0.,1.,shift);
+   float b=paired>.5?lensWeight(p,shift):t;
+   float trace=0.08*b*(1.-b)*4.;
+   vec2 uvA=p;
+   vec2 uvB=(p-focus)*(1.-detail*.235)+focus;
    vec4 printColor;
    float line=0.;
    if(layer==0.){
@@ -37,7 +37,9 @@
      printColor.rgb*=1.-.14*sh*min(depth,1.);
    }else if(layer==1.){
      vec4 a=texture2D(fgA,uvA),z=texture2D(fgB,uvB);
-     printColor=mix(a,z,b);
+     // Alpha-weight the transparent subjects so empty texels cannot darken faces.
+     float alpha=mix(a.a,z.a,b);
+     printColor=vec4(mix(a.rgb*a.a,z.rgb*z.a,b)/max(.0001,alpha),alpha);
      vec2 d=vec2(.003,0.);
      line=clamp(printColor.a-mix(texture2D(fgA,uvA+d).a,texture2D(fgB,uvB+d).a,b),0.,1.);
    }else if(layer==2.){
